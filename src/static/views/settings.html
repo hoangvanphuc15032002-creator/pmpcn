@@ -1,0 +1,187 @@
+<!-- ======================================================================= -->
+<!-- VIEW: TELEGRAM BOT & POLLING CONFIGURATION                              -->
+<!-- ======================================================================= -->
+<div class="max-w-6xl mx-auto space-y-6">
+    <!-- 1. Enterprise Page Header -->
+    <section class="page-header">
+        <div>
+            <div class="flex flex-wrap items-center gap-3">
+                <h1 class="page-title">Cấu Hình Telegram &amp; Quét Nền</h1>
+                <span id="teleStatusBadge" class="badge badge-offline">Chưa cấu hình</span>
+            </div>
+            <p class="page-subtitle">
+                Thiết lập kênh nhận báo cáo dung lượng đầu ca trực (07:00 &amp; 14:00) và cảnh báo tức thời khi ổ cứng hoặc camera phát sinh sự cố.
+            </p>
+        </div>
+    </section>
+
+    <!-- 2. Two-Column Configuration Layout (7-Col Form + 5-Col Setup Guide) -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Left (7 Cols): Configuration Form -->
+        <div class="lg:col-span-7 surface-panel p-6">
+            <form id="formTelegramSettings" onsubmit="handleSaveTelegramSettings(event)" class="space-y-6">
+                <!-- Group 1: Master Switch & Bot Credentials -->
+                <div class="space-y-4">
+                    <h2 class="form-group-heading">1. Kết nối Telegram Bot</h2>
+
+                    <div class="flex items-center justify-between gap-4 p-4 rounded-md surface-subtle">
+                        <div>
+                            <span class="text-[15px] font-semibold ink-primary block">Kích hoạt thông báo Telegram</span>
+                            <span class="text-caption block mt-0.5">Bật hoặc tạm dừng toàn bộ luồng gửi cảnh báo sang nhóm trực ban</span>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer flex-shrink-0">
+                            <input type="checkbox" id="teleCfgEnabled" class="sr-only peer">
+                            <div class="w-12 h-6 bg-slate-300 dark:bg-slate-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                        </label>
+                    </div>
+
+                    <div>
+                        <label class="form-label" for="teleCfgToken">Telegram Bot Token <span class="form-required">*</span></label>
+                        <div class="relative">
+                            <input type="password" id="teleCfgToken" class="form-input font-mono pr-11" placeholder="1234567890:ABCdefGhIJKlmNoPQRsTUVwxyZ..." required autocomplete="off">
+                            <button type="button" onclick="togglePasswordVisibility('teleCfgToken', 'eyeIconTeleToken')" class="absolute inset-y-0 right-0 px-3 flex items-center ink-muted hover:ink-primary transition" title="Ẩn/Hiện Bot Token">
+                                <i id="eyeIconTeleToken" class="ph ph-eye text-lg"></i>
+                            </button>
+                        </div>
+                        <p class="form-help">Token được cấp bởi <span class="font-mono ink-primary">@BotFather</span> khi tạo bot mới.</p>
+                    </div>
+
+                    <div>
+                        <label class="form-label" for="teleCfgChatId">Chat ID hoặc ID nhóm Telegram <span class="form-required">*</span></label>
+                        <input type="text" id="teleCfgChatId" class="form-input font-mono" placeholder="-1001234567890 hoặc @ten_kenh" required>
+                        <p class="form-help">ID nhóm thường bắt đầu bằng tiền tố <code class="ink-brand font-semibold">-100...</code></p>
+                    </div>
+                </div>
+
+                <!-- Group 2: Automated Alert Channels -->
+                <div class="space-y-3">
+                    <h2 class="form-group-heading">2. Loại cảnh báo tự động</h2>
+
+                    <label class="flex items-start gap-3 cursor-pointer p-3 rounded-md border transition hover:bg-slate-50 dark:hover:bg-slate-800/40" style="border-color: var(--border-default);">
+                        <input type="checkbox" id="teleCfgShiftAlerts" checked class="mt-1 w-4 h-4 rounded accent-blue-600">
+                        <div>
+                            <span class="text-[15px] font-medium ink-primary block">Báo cáo tổng hợp đầu mỗi ca trực (07:00 &amp; 14:00)</span>
+                            <span class="text-caption block mt-0.5">Gửi bảng tổng hợp dung lượng trống và dự báo còn lại của từng đầu ghi vào nhóm chung.</span>
+                        </div>
+                    </label>
+
+                    <label class="flex items-start gap-3 cursor-pointer p-3 rounded-md border transition hover:bg-slate-50 dark:hover:bg-slate-800/40" style="border-color: var(--border-default);">
+                        <input type="checkbox" id="teleCfgEmergencyAlerts" checked class="mt-1 w-4 h-4 rounded accent-red-600">
+                        <div>
+                            <span class="text-[15px] font-medium ink-primary block">Cảnh báo khẩn cấp khi thiếu dung lượng hoặc treo ổ cứng</span>
+                            <span class="text-caption block mt-0.5">Gửi tin nhắn cảnh báo ưu tiên cao ngay khi ổ cứng sắp đầy hoặc ngừng ghi quá 30 phút.</span>
+                        </div>
+                    </label>
+
+                    <label class="flex items-start gap-3 cursor-pointer p-3 rounded-md border transition hover:bg-slate-50 dark:hover:bg-slate-800/40" style="border-color: var(--border-default);">
+                        <input type="checkbox" id="teleCfgCameraAlerts" checked class="mt-1 w-4 h-4 rounded accent-green-600">
+                        <div>
+                            <span class="text-[15px] font-medium ink-primary block">Cảnh báo tức thời Camera mất / khôi phục tín hiệu</span>
+                            <span class="text-caption block mt-0.5">Tự động gửi kèm tên kênh và IP camera khi bộ quét RPC2/CGI hoặc luồng sự kiện phát hiện thay đổi.</span>
+                        </div>
+                    </label>
+                </div>
+
+                <!-- Group 3: Schedule & Configurable Polling Intervals -->
+                <div class="space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b" style="border-color: var(--border-default);">
+                        <h2 class="font-display text-[15px] font-semibold ink-primary">3. Lịch ca trực &amp; chu kỳ tự động quét</h2>
+                        <button type="button" onclick="handleSavePollingOnlyFromSettings()" id="btnSavePollingOnly" class="btn btn-secondary btn-sm">
+                            <i class="ph ph-timer ink-brand text-base"></i>
+                            <span>Lưu riêng chu kỳ quét</span>
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="form-label" for="teleCfgMorningStart">Giờ Ca Sáng</label>
+                            <input type="time" id="teleCfgMorningStart" class="form-input font-mono" value="07:00">
+                            <p class="form-help">Mặc định 07:00 (ca 7 giờ)</p>
+                        </div>
+                        <div>
+                            <label class="form-label" for="teleCfgAfternoonStart">Giờ Ca Chiều</label>
+                            <input type="time" id="teleCfgAfternoonStart" class="form-input font-mono" value="14:00">
+                            <p class="form-help">Mặc định 14:00 (ca 17 giờ)</p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div>
+                            <label class="form-label" for="teleCfgCameraPollInterval">Quét Camera (giây)</label>
+                            <input type="number" id="teleCfgCameraPollInterval" class="form-input font-mono" value="60" min="15" max="3600">
+                            <p class="form-help">15 – 3600 giây / lần</p>
+                        </div>
+                        <div>
+                            <label class="form-label" for="teleCfgNvrPollInterval">Quét Ổ cứng NVR (phút)</label>
+                            <input type="number" id="teleCfgNvrPollInterval" class="form-input font-mono" value="5" min="1" max="60">
+                            <p class="form-help">1 – 60 phút / lần</p>
+                        </div>
+                        <div>
+                            <label class="form-label" for="teleCfgUiRefreshInterval">Làm mới Web (giây)</label>
+                            <input type="number" id="teleCfgUiRefreshInterval" class="form-input font-mono" value="30" min="10" max="300">
+                            <p class="form-help">10 – 300 giây / lần</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Form Action Footer -->
+                <div class="pt-4 section-divider flex flex-wrap items-center justify-between gap-3">
+                    <button type="submit" id="btnSaveTeleSettings" class="btn btn-primary">
+                        <i class="ph ph-floppy-disk text-base"></i>
+                        <span>Lưu cấu hình</span>
+                    </button>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" onclick="testTelegramConnectionAction()" id="btnTestTele" class="btn btn-secondary btn-sm" title="Gửi tin nhắn test kiểm tra kết nối bot">
+                            <i class="ph ph-paper-plane-tilt ink-brand text-base"></i>
+                            <span>Kiểm tra kết nối</span>
+                        </button>
+                        <button type="button" onclick="sendTestShiftReportAction()" id="btnTestReportTele" class="btn btn-secondary btn-sm" title="Bắn báo cáo ca này thử vào nhóm">
+                            <i class="ph ph-clipboard-text ink-online text-base"></i>
+                            <span>Gửi thử báo cáo</span>
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+
+        <!-- Right (5 Cols): Concise Setup Playbook -->
+        <div class="lg:col-span-5 surface-panel p-6 space-y-5">
+            <div class="pb-3 border-b" style="border-color: var(--border-default);">
+                <h2 class="component-title">Hướng dẫn thiết lập nhanh</h2>
+                <p class="text-caption mt-1">Hoàn tất kết nối bot Telegram trong 2 bước cơ bản.</p>
+            </div>
+
+            <div class="space-y-4 text-sm ink-secondary">
+                <div class="space-y-1.5">
+                    <div class="flex items-center gap-2">
+                        <span class="badge badge-info font-mono">Bước 1</span>
+                        <strong class="ink-primary text-[15px]">Tạo Bot Telegram</strong>
+                    </div>
+                    <ol class="list-decimal list-inside space-y-1.5 pl-1 leading-relaxed">
+                        <li>Mở Telegram, tìm tài khoản chính thức <strong class="ink-primary">@BotFather</strong>.</li>
+                        <li>Gửi lệnh <code class="ink-brand font-semibold">/newbot</code> và đặt tên hiển thị cùng username cho bot.</li>
+                        <li>Sao chép chuỗi <strong class="ink-primary">HTTP API Token</strong> dán vào ô cấu hình bên trái.</li>
+                    </ol>
+                </div>
+
+                <div class="pt-4 section-divider space-y-1.5">
+                    <div class="flex items-center gap-2">
+                        <span class="badge badge-info font-mono">Bước 2</span>
+                        <strong class="ink-primary text-[15px]">Lấy Chat ID nhóm trực ban</strong>
+                    </div>
+                    <ol class="list-decimal list-inside space-y-1.5 pl-1 leading-relaxed">
+                        <li>Thêm bot vừa tạo vào nhóm Telegram nhận cảnh báo vận hành.</li>
+                        <li>Đảm bảo bot có quyền <strong class="ink-primary">Send Messages</strong> trong nhóm.</li>
+                        <li>Dùng <strong class="ink-primary">@userinfobot</strong> hoặc <strong class="ink-primary">@myidbot</strong> để lấy ID nhóm dạng <code class="ink-brand font-semibold">-100...</code>.</li>
+                    </ol>
+                </div>
+
+                <div class="p-3.5 rounded-md status-box-online text-sm flex items-start gap-2.5 leading-relaxed">
+                    <i class="ph ph-shield-check text-lg flex-shrink-0 mt-0.5"></i>
+                    <span>Bấm <strong>"Kiểm tra kết nối"</strong> để gửi tin nhắn xác thực trực tiếp vào nhóm trước khi lưu cấu hình chính thức.</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

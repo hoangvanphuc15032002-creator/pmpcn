@@ -1,0 +1,84 @@
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: nvr_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-nvr_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_this_postgres_password_in_production}
+      POSTGRES_DB: ${POSTGRES_DB:-nvr_management}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-nvr_admin} -d ${POSTGRES_DB:-nvr_management}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - nvr_network
+
+  redis:
+    image: redis:7-alpine
+    container_name: nvr_redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - nvr_network
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: nvr_web
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    networks:
+      - nvr_network
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: nvr_worker
+    restart: unless-stopped
+    env_file:
+      - .env
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: ["arq", "src.worker.WorkerSettings"]
+    networks:
+      - nvr_network
+
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+
+networks:
+  nvr_network:
+    driver: bridge
+

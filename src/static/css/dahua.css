@@ -1,0 +1,270 @@
+/* =============================================================================
+   ENTERPRISE NVR OPERATIONS — Hardware Inventory, Local Store & 32-Ch Matrix
+   Clean Semantic Tokens (Light-First + Dark Mode Native)
+   ============================================================================= */
+
+/* 1. Dahua Local Store Table Container */
+.dahua-store-panel {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+}
+
+.dahua-store-header {
+    background-color: var(--bg-subtle);
+    padding: 0.6rem 0.9rem;
+    border-bottom: 1px solid var(--border-default);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.dahua-store-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem; /* 14px */
+}
+
+.dahua-store-table thead th {
+    background-color: var(--bg-subtle);
+    color: var(--text-secondary);
+    font-size: 0.8125rem; /* 13px */
+    font-weight: 600;
+    padding: 0.6rem 0.9rem;
+    border-bottom: 1px solid var(--border-default);
+    text-align: left;
+    white-space: nowrap;
+}
+
+.dahua-store-table tbody td {
+    padding: 0.7rem 0.9rem;
+    border-bottom: 1px solid var(--border-default);
+    color: var(--text-primary);
+}
+
+.dahua-store-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.space-metric {
+    font-family: var(--font-mono);
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: var(--brand-primary-ink);
+    font-variant-numeric: tabular-nums;
+}
+
+/* 2. NVR Hardware Inventory Panel */
+.rack-unit-card {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-xs);
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.16s var(--ease-precision);
+}
+
+.rack-unit-card::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    background-color: var(--status-online);
+}
+
+.rack-unit-card.rack-offline::before { background-color: var(--status-error); }
+.rack-unit-card.rack-warning::before { background-color: var(--status-warning); }
+.rack-unit-card.rack-error::before { background-color: var(--status-error); }
+
+.rack-unit-card:hover {
+    border-color: var(--border-medium);
+}
+
+/* 3. Camera Monitor Filter Pills */
+.cam-pill {
+    padding: 0.45rem 0.85rem;
+    border-radius: var(--radius-sm);
+    font-size: 0.84375rem; /* 13.5px */
+    font-weight: 600;
+    color: var(--text-secondary);
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-medium);
+    transition: all 0.14s var(--ease-precision);
+    cursor: pointer;
+}
+
+.cam-pill:hover {
+    color: var(--text-primary);
+    background-color: var(--bg-subtle);
+    border-color: var(--border-strong);
+}
+
+.cam-pill.active {
+    background-color: var(--brand-primary);
+    color: #ffffff;
+    border-color: var(--brand-primary);
+}
+
+.cam-pill.cam-pill-danger.active {
+    background-color: var(--status-error);
+    color: #ffffff;
+    border-color: var(--status-error);
+}
+
+.cam-pill.cam-pill-success.active {
+    background-color: var(--status-online);
+    color: #ffffff;
+    border-color: var(--status-online);
+}
+
+/* 4. 32-Channel Matrix Pads (Camera Monitor Page) */
+.cam-matrix-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+    gap: 6px;
+}
+
+.cam-matrix-cell {
+    height: 38px;
+    border-radius: 6px;
+    font-family: var(--font-mono);
+    font-size: 0.8125rem; /* 13px */
+    font-weight: 700;
+    border: 1px solid transparent;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    position: relative;
+    transition: transform 0.12s var(--ease-precision), opacity 0.15s ease, box-shadow 0.15s ease;
+}
+
+.cam-matrix-cell:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-sm);
+    z-index: 2;
+}
+
+.cam-matrix-cell.st-online {
+    background-color: var(--status-online-bg);
+    border-color: var(--status-online-border);
+    color: var(--status-online-ink);
+}
+
+.cam-matrix-cell.st-offline {
+    background-color: var(--status-error-bg);
+    border-color: var(--status-error);
+    color: var(--status-error-ink);
+    animation: pulseLoss 1.6s infinite;
+}
+
+.cam-matrix-cell.st-warning {
+    background-color: var(--status-warning-bg);
+    border-color: var(--status-warning);
+    color: var(--status-warning-ink);
+}
+
+.cam-matrix-cell.st-disabled,
+.cam-matrix-cell.st-unassigned {
+    background-color: var(--bg-subtle);
+    border-color: var(--border-default);
+    color: var(--text-muted);
+}
+
+.cam-matrix-cell.dimmed {
+    opacity: 0.22;
+}
+
+@keyframes pulseLoss {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.58; }
+}
+
+/* Offline Table Row Highlight */
+.row-fault {
+    background-color: var(--status-error-bg);
+    box-shadow: inset 3px 0 0 var(--status-error);
+}
+
+/* 5. Micro 32-Channel Camera Status LED Bar (Dashboard & Wallboard Cards) */
+.dash-cam-led-grid {
+    display: grid;
+    grid-template-columns: repeat(16, minmax(0, 1fr));
+    gap: 3px;
+}
+
+.dash-cam-led {
+    height: 18px;
+    border-radius: 3px;
+    font-family: var(--font-mono);
+    font-size: 9px;
+    line-height: 1;
+    font-weight: 700;
+    border: 1px solid transparent;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    cursor: pointer;
+    user-select: none;
+    transition: transform 0.1s ease, filter 0.12s ease;
+}
+
+.dash-cam-led:hover {
+    transform: scale(1.16);
+    filter: brightness(0.95);
+    z-index: 3;
+    position: relative;
+}
+
+.dash-cam-led.st-online {
+    background-color: #dcfce7;
+    border-color: #86efac;
+    color: #15803d;
+}
+
+html.dark .dash-cam-led.st-online {
+    background-color: rgba(74, 222, 128, 0.13);
+    border-color: rgba(74, 222, 128, 0.30);
+    color: #86efac;
+}
+
+.dash-cam-led.st-offline {
+    background-color: var(--status-error-bg);
+    border-color: var(--status-error);
+    color: var(--status-error-ink);
+    animation: pulseLoss 1.5s infinite;
+}
+
+.dash-cam-led.st-warning {
+    background-color: var(--status-warning-bg);
+    border-color: var(--status-warning);
+    color: var(--status-warning-ink);
+}
+
+.dash-cam-led.st-disabled,
+.dash-cam-led.st-unassigned {
+    background-color: var(--bg-subtle);
+    border-color: var(--border-default);
+    color: var(--text-muted);
+    cursor: default;
+}
+
+.dash-cam-led.st-disabled:hover,
+.dash-cam-led.st-unassigned:hover {
+    transform: none;
+    filter: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
+}
+
+.no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}

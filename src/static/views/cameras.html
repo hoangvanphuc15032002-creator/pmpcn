@@ -1,0 +1,191 @@
+<!-- ======================================================================= -->
+<!-- VIEW: CAMERA ONLINE / OFFLINE MONITORING CENTER (32-CHANNEL MATRIX)     -->
+<!-- ======================================================================= -->
+
+<!-- 1. Enterprise Page Header -->
+<section class="page-header">
+    <div>
+        <div class="flex flex-wrap items-center gap-2.5">
+            <h1 class="page-title">Giám Sát Camera</h1>
+            <span id="camBgPollBadge" class="badge badge-online">
+                <span class="status-dot online"></span>
+                <span>Quét nền: 60s/lần</span>
+            </span>
+        </div>
+        <p class="page-subtitle" id="camLastScanSubtitle">
+            Quét song song Web RPC2 &amp; HTTP CGI toàn hệ thống đầu ghi Dahua, hiển thị trực quan ma trận 32 kênh theo từng thiết bị.
+        </p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+        <!-- Auto-Scan Control -->
+        <div class="inline-flex items-center gap-2 surface-subtle px-3 py-1.5 min-h-[36px] text-sm">
+            <i class="ph ph-timer ink-brand text-base"></i>
+            <span class="ink-secondary text-[13px] whitespace-nowrap">Tự động quét:</span>
+            <select id="camAutoScanSelect" onchange="onCamAutoScanChange(this.value)" class="bg-transparent ink-primary text-[13px] font-semibold focus:outline-none cursor-pointer">
+                <option value="0">Tắt</option>
+                <option value="30">30 giây</option>
+                <option value="60">1 phút</option>
+                <option value="300">5 phút</option>
+            </select>
+            <span id="camAutoScanCountdown" class="hidden badge badge-info font-mono text-xs py-0.5 px-1.5"></span>
+        </div>
+
+        <button type="button" onclick="openCameraHistoryModal()" class="btn btn-secondary btn-sm" title="Xem lịch sử các lần quét & camera mất tín hiệu">
+            <i class="ph ph-clock-counter-clockwise text-base ink-brand"></i>
+            <span>Lịch sử</span>
+        </button>
+
+        <button type="button" id="btnCamBulkCreds" onclick="openBulkCredentialsModal()" class="btn btn-secondary btn-sm hidden" title="Cài tài khoản/mật khẩu/giao thức hàng loạt cho nhiều đầu ghi">
+            <i class="ph ph-key text-base ink-warning"></i>
+            <span>Cài mật khẩu</span>
+        </button>
+
+        <button type="button" id="btnCamAddNvr" onclick="openNvrModal()" class="btn btn-secondary btn-sm hidden" title="Thêm đầu ghi NVR mới và tự động quét camera ngay">
+            <i class="ph ph-plus text-base"></i>
+            <span>Thêm NVR</span>
+        </button>
+
+        <button type="button" id="btnCamScanAll" onclick="runCameraScanAll(false)" class="btn btn-primary btn-sm" title="Quét trực tiếp trạng thái Online/Offline toàn bộ camera trên tất cả đầu ghi">
+            <i id="camScanAllIcon" class="ph ph-radar text-base"></i>
+            <span id="btnCamScanAllText">Quét Tất Cả Camera</span>
+        </button>
+    </div>
+</section>
+
+<!-- 2. Unified 5-Channel Interactive KPI Strip -->
+<section class="telemetry-strip grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5" aria-label="Tổng hợp tín hiệu camera">
+    <div class="telemetry-cell flex flex-col justify-between gap-2 cursor-pointer" onclick="selectCamMonitorNvr('all')" title="Hiện toàn bộ đầu ghi">
+        <div class="flex items-center justify-between">
+            <span class="kpi-label">Đầu ghi NVR</span>
+            <i class="ph ph-hard-drives ink-muted text-lg"></i>
+        </div>
+        <div id="camKpiNvrValue" class="kpi-value">0 / 0</div>
+        <div id="camKpiNvrSub" class="text-caption truncate">Chưa có dữ liệu</div>
+    </div>
+
+    <div class="telemetry-cell flex flex-col justify-between gap-2 cursor-pointer" onclick="setCamStatusFilter('online')" title="Nhấn để lọc Camera Online">
+        <div class="flex items-center justify-between">
+            <span class="kpi-label">Camera Online</span>
+            <i class="ph ph-check-circle ink-online text-lg"></i>
+        </div>
+        <div id="camKpiOnlineValue" class="kpi-value ink-online">0</div>
+        <div id="camKpiOnlineSub" class="text-caption truncate">Trên 0 camera cấu hình</div>
+    </div>
+
+    <div id="camKpiOfflineCard" class="telemetry-cell flex flex-col justify-between gap-2 cursor-pointer"
+        style="border-top: 3px solid var(--status-error);"
+        onclick="setCamStatusFilter('offline')" title="Nhấn để lọc nhanh Camera Offline">
+        <div class="flex items-center justify-between">
+            <span class="kpi-label">Camera Offline / Lỗi</span>
+            <i class="ph ph-video-camera-slash ink-error text-lg"></i>
+        </div>
+        <div id="camKpiOfflineValue" class="kpi-value ink-error">0</div>
+        <div id="camKpiOfflineSub" class="text-caption truncate">Không có camera mất tín hiệu</div>
+    </div>
+
+    <div class="telemetry-cell flex flex-col justify-between gap-2">
+        <div class="flex items-center justify-between">
+            <span class="kpi-label">Tỷ lệ hoạt động</span>
+            <i class="ph ph-broadcast ink-brand text-lg"></i>
+        </div>
+        <div id="camKpiUptimeValue" class="kpi-value">—</div>
+        <div class="space-y-1.5">
+            <div class="w-full rounded-full h-2 overflow-hidden" style="background-color: var(--bg-subtle);">
+                <div id="camKpiUptimeBar" class="h-2 rounded-full transition-all duration-500" style="width: 0%; background-color: var(--status-online);"></div>
+            </div>
+            <div id="camKpiScanMeta" class="text-caption font-mono truncate">Chưa quét</div>
+        </div>
+    </div>
+
+    <div class="telemetry-cell flex flex-col justify-between gap-2 cursor-pointer col-span-2 sm:col-span-1" onclick="setCamStatusFilter('inactive')" title="Nhấn để xem kênh trống hoặc đã tắt">
+        <div class="flex items-center justify-between">
+            <span class="kpi-label">Kênh trống / Tắt</span>
+            <i class="ph ph-prohibit ink-muted text-lg"></i>
+        </div>
+        <div id="camKpiEmptyValue" class="kpi-value ink-secondary">0</div>
+        <div class="text-caption truncate">Các khe kênh chưa gắn camera</div>
+    </div>
+</section>
+
+<!-- 3. Per-NVR Quick Filter Selector -->
+<section class="surface-panel p-5 space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2.5">
+            <h2 class="section-title">Chọn Nhanh Theo Đầu Ghi</h2>
+            <span class="badge badge-neutral font-mono"><span id="camNvrCountBadge">0</span> NVR</span>
+            <span class="text-caption hidden sm:inline">Nhấn vào một đầu ghi để lọc ma trận kênh bên dưới</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-3">
+            <label class="inline-flex items-center gap-2 text-sm ink-secondary cursor-pointer select-none" title="Bật tùy chọn này nếu bạn mới đổi tên hoặc IP camera trên đầu ghi">
+                <input type="checkbox" id="camForceRefreshMeta" class="w-4 h-4 rounded accent-blue-600">
+                <span>Làm mới tên &amp; IP khi quét</span>
+            </label>
+            <button type="button" id="btnCamClearNvrFilter" onclick="selectCamMonitorNvr('all')" class="hidden btn btn-secondary btn-sm">
+                <i class="ph ph-funnel-x text-base"></i>
+                <span>Hiện tất cả NVR</span>
+            </button>
+        </div>
+    </div>
+
+    <div id="camNvrCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
+        <div class="col-span-full py-10 text-center ink-muted text-sm">
+            <i class="ph ph-spinner-gap animate-spin ink-brand mr-2"></i>Đang nạp danh sách đầu ghi...
+        </div>
+    </div>
+</section>
+
+<!-- 4. 32-Channel Matrix Wall -->
+<section class="surface-panel overflow-hidden">
+    <div class="surface-header flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-3">
+            <h2 class="section-title">
+                Ma Trận Camera 32 Kênh
+                <span class="badge badge-info font-mono ml-1.5" id="camFilteredCountBadge">0</span>
+            </h2>
+            <div class="flex flex-wrap items-center gap-1.5" id="camStatusFilterPills">
+                <button type="button" data-cam-status="configured" onclick="setCamStatusFilter('configured')" class="cam-pill active">Tất cả có camera</button>
+                <button type="button" data-cam-status="offline" onclick="setCamStatusFilter('offline')" class="cam-pill cam-pill-danger">Chỉ Offline (<span id="camPillOfflineCount" class="font-mono">0</span>)</button>
+                <button type="button" data-cam-status="online" onclick="setCamStatusFilter('online')" class="cam-pill cam-pill-success">Chỉ Online</button>
+                <button type="button" data-cam-status="inactive" onclick="setCamStatusFilter('inactive')" class="cam-pill">Kênh trống / Tắt</button>
+                <button type="button" data-cam-status="all" onclick="setCamStatusFilter('all')" class="cam-pill">Toàn bộ kênh</button>
+            </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+            <select id="camNvrFilterSelect" onchange="selectCamMonitorNvr(this.value)" class="form-input input-sm w-44">
+                <option value="all">Tất cả đầu ghi</option>
+            </select>
+
+            <div class="relative flex-1 sm:flex-none sm:w-64">
+                <input type="text" id="camSearchInput" oninput="onCamSearchInput(this.value)" placeholder="Tìm tên cam, IP, kênh, NVR..." class="form-input input-sm pl-9 pr-8 w-full">
+                <i class="ph ph-magnifying-glass absolute left-3 top-2.5 ink-muted text-base"></i>
+                <button type="button" id="btnCamClearSearch" onclick="clearCamSearch()" class="hidden absolute right-2.5 top-2 ink-muted hover:ink-primary text-base leading-none" title="Xóa từ khóa">&times;</button>
+            </div>
+
+            <button type="button" onclick="exportCurrentCamerasCsv()" class="btn btn-secondary btn-sm" title="Xuất danh sách đang lọc ra file CSV">
+                <i class="ph ph-file-csv ink-online text-base"></i>
+                <span>Xuất CSV</span>
+            </button>
+        </div>
+    </div>
+
+    <div id="camMatrixViewWrap" class="p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-[13px] ink-secondary pb-3 border-b" style="border-color: var(--border-default);">
+            <div class="flex flex-wrap items-center gap-4 font-medium">
+                <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-sm inline-block" style="background-color: var(--status-online);"></span><span>Online</span></span>
+                <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-sm inline-block" style="background-color: var(--status-error);"></span><span>Offline / Lỗi</span></span>
+                <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-sm inline-block" style="background-color: var(--status-warning);"></span><span>Cảnh báo / Ngủ đông</span></span>
+                <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-sm inline-block" style="background-color: var(--border-medium);"></span><span>Kênh trống / Đã tắt</span></span>
+            </div>
+            <span class="text-caption">Di chuột để xem thông tin kênh, bấm vào ô xanh để xem ảnh trực tiếp</span>
+        </div>
+
+        <div id="camMatrixDetailBar" class="hidden rounded-md px-4 py-3 surface-subtle flex flex-wrap items-center justify-between gap-3 text-sm"></div>
+        <div id="camMatrixList" class="space-y-4">
+            <div class="py-12 text-center ink-muted text-sm">
+                Đang nạp dữ liệu ma trận 32 kênh...
+            </div>
+        </div>
+    </div>
+</section>

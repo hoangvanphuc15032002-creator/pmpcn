@@ -1,0 +1,157 @@
+<!-- ======================================================================= -->
+<!-- VIEW: SHIFT INSPECTIONS & MONTHLY STORAGE AUDIT LEDGER                  -->
+<!-- ======================================================================= -->
+<div class="space-y-6">
+    <!-- 1. Enterprise Page Header -->
+    <section class="page-header">
+        <div>
+            <div class="flex flex-wrap items-center gap-2.5">
+                <h1 class="page-title">Kiểm Tra Ca Trực</h1>
+                <span id="shiftCurrentBadge" class="badge badge-info">
+                    <span class="status-dot online"></span>
+                    <span>Đang xác định ca...</span>
+                </span>
+            </div>
+            <p class="page-subtitle">
+                Tự động kiểm tra dung lượng ổ cứng lúc <strong class="ink-primary font-mono">07:00</strong> (Ca Sáng · 7h) và <strong class="ink-primary font-mono">14:00</strong> (Ca Chiều · 17h), đối chiếu đủ/thiếu và gửi báo cáo Telegram.
+            </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="runShiftInspectionNow()" id="btnInspectNow" class="btn btn-primary btn-sm" title="Kiểm tra dung lượng ngay lập tức">
+                <i class="ph ph-lightning text-base"></i>
+                <span>Kiểm Tra Ca Ngay</span>
+            </button>
+            <button type="button" onclick="openSeedSampleModal()" id="btnSeedSample" class="btn btn-secondary btn-sm" title="Nạp dữ liệu thực tế cho từng đầu ghi từ file Excel/CSV, nhập tay hoặc quét trực tiếp từ đầu ghi">
+                <i class="ph ph-file-arrow-up ink-brand text-base"></i>
+                <span>Nạp Dữ Liệu Thật</span>
+            </button>
+            <button type="button" onclick="autoCalibrateBurnRates()" id="btnCalibrate" class="btn btn-secondary btn-sm" title="Tự động tính toán tốc độ tiêu hao chính xác từ lịch sử các ca trực">
+                <i class="ph ph-calculator text-base"></i>
+                <span>Tính Tiêu Hao</span>
+            </button>
+            <button type="button" onclick="sendShiftReportTelegramNow()" id="btnSendTelegram" class="btn btn-secondary btn-sm" title="Bắn báo cáo ca này vào Telegram">
+                <i class="ph ph-paper-plane-tilt ink-online text-base"></i>
+                <span>Gửi Telegram</span>
+            </button>
+            <button type="button" onclick="switchTab('settings')" class="btn btn-ghost btn-sm" title="Cấu hình Telegram Bot & Giờ ca">
+                <i class="ph ph-sliders-horizontal text-base"></i>
+                <span class="hidden sm:inline">Cấu hình</span>
+            </button>
+        </div>
+    </section>
+
+    <!-- 2. Monthly Compliance KPI Strip -->
+    <section class="telemetry-strip grid grid-cols-2 lg:grid-cols-4" aria-label="Tổng hợp tuân thủ ca trực">
+        <div class="telemetry-cell flex flex-col justify-between gap-2">
+            <div class="flex items-center justify-between">
+                <span class="kpi-label">Tổng ca kiểm tra</span>
+                <i class="ph ph-calendar-check ink-muted text-lg"></i>
+            </div>
+            <div id="shiftKpiTotal" class="kpi-value">0</div>
+            <span class="text-caption">Lượt đánh giá đầu ca trong tháng</span>
+        </div>
+
+        <div class="telemetry-cell flex flex-col justify-between gap-2" style="border-top: 3px solid var(--status-online);">
+            <div class="flex items-center justify-between">
+                <span class="kpi-label ink-online">Đủ dung lượng</span>
+                <i class="ph ph-shield-check ink-online text-lg"></i>
+            </div>
+            <div id="shiftKpiSafe" class="kpi-value ink-online">0</div>
+            <span class="text-caption">Đáp ứng trọn vẹn thời lượng ca</span>
+        </div>
+
+        <div class="telemetry-cell flex flex-col justify-between gap-2" style="border-top: 3px solid var(--status-warning);">
+            <div class="flex items-center justify-between">
+                <span class="kpi-label ink-warning">Cảnh báo thấp</span>
+                <i class="ph ph-warning ink-warning text-lg"></i>
+            </div>
+            <div id="shiftKpiWarning" class="kpi-value ink-warning">0</div>
+            <span class="text-caption">Dưới 1.5 lần nhu cầu ca trực</span>
+        </div>
+
+        <div class="telemetry-cell flex flex-col justify-between gap-2" style="border-top: 3px solid var(--status-error);">
+            <div class="flex items-center justify-between">
+                <span class="kpi-label ink-error">Nguy cơ thiếu</span>
+                <i class="ph ph-warning-octagon ink-error text-lg"></i>
+            </div>
+            <div id="shiftKpiCritical" class="kpi-value ink-error">0</div>
+            <span class="text-caption">Cần kiểm tra ổ cứng / xử lý ngay</span>
+        </div>
+    </section>
+
+    <!-- 3. Monthly Shift Audit Ledger -->
+    <section class="surface-panel overflow-hidden">
+        <div class="surface-header space-y-3.5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5">
+                    <h2 id="shiftTableHeading" class="section-title">Bảng Tổng Hợp Kiểm Tra Dung Lượng Từng Ca</h2>
+                    <span id="shiftRecordCountLabel" class="badge badge-neutral font-mono">0 bản ghi</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="loadShiftTableData()" class="btn btn-secondary btn-sm" title="Tải lại dữ liệu">
+                        <i class="ph ph-arrows-clockwise text-base"></i>
+                        <span>Làm mới</span>
+                    </button>
+                    <button type="button" onclick="confirmClearShiftData()" class="btn btn-danger btn-sm" title="Xóa lịch sử dữ liệu ca trực">
+                        <i class="ph ph-trash text-base"></i>
+                        <span class="hidden sm:inline">Xóa dữ liệu</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2.5">
+                <div class="flex items-center gap-2">
+                    <span class="text-sm font-medium ink-secondary">Kỳ báo cáo:</span>
+                    <select id="shiftFilterMonth" onchange="loadShiftTableData(true)" class="form-input input-sm w-32"></select>
+                    <select id="shiftFilterYear" onchange="loadShiftTableData(true)" class="form-input input-sm w-28"></select>
+                </div>
+
+                <select id="shiftFilterType" onchange="loadShiftTableData(true)" class="form-input input-sm w-48">
+                    <option value="">Tất cả các ca</option>
+                    <option value="MORNING">Ca Sáng (07h - 14h)</option>
+                    <option value="AFTERNOON">Ca Chiều (14h - 07h)</option>
+                </select>
+
+                <select id="shiftFilterNvr" onchange="loadShiftTableData(true)" class="form-input input-sm w-44">
+                    <option value="">Tất cả đầu ghi</option>
+                </select>
+
+                <select id="shiftFilterStatus" onchange="loadShiftTableData(true)" class="form-input input-sm w-48">
+                    <option value="">Tất cả trạng thái</option>
+                    <option value="SAFE">Đủ dung lượng</option>
+                    <option value="WARNING_LOW">Cảnh báo thấp</option>
+                    <option value="CRITICAL_INSUFFICIENT">Nguy cơ thiếu</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="enterprise-table">
+                <thead>
+                    <tr>
+                        <th>Ngày</th>
+                        <th>Ca trực</th>
+                        <th>Người kiểm tra</th>
+                        <th>Thiết bị NVR</th>
+                        <th class="col-num">Dung lượng trống</th>
+                        <th class="col-num">Tiêu hao (GB/h)</th>
+                        <th class="col-num">Nhu cầu ca</th>
+                        <th>Đánh giá</th>
+                        <th class="col-num">Thời gian còn lại</th>
+                        <th>Telegram</th>
+                        <th class="text-right">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody id="shiftTableTbody">
+                    <tr>
+                        <td colspan="11" class="table-state-cell">
+                            <i class="ph ph-spinner-gap animate-spin ink-brand text-lg mr-2"></i>Đang tải dữ liệu kiểm tra ca trực...
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <div id="shiftPaginationBar"></div>
+    </section>
+</div>

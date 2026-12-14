@@ -1,0 +1,56 @@
+<!-- ======================================================================= -->
+<!-- COMPONENT: SLIM ENTERPRISE CONTEXT TOPBAR                               -->
+<!-- ======================================================================= -->
+<header class="top-header">
+    <div class="flex items-center gap-3 min-w-0">
+        <!-- Mobile Drawer Trigger -->
+        <button type="button" onclick="openMobileSidebar()" class="lg:hidden btn btn-secondary btn-sm px-2.5" aria-label="Mở menu điều hướng">
+            <i class="ph ph-list text-lg"></i>
+        </button>
+
+        <!-- Desktop Sidebar Collapse Toggle -->
+        <button id="btnToggleSidebar" type="button" onclick="toggleSidebar()" class="hidden lg:inline-flex btn btn-ghost btn-sm px-2" title="Thu gọn / Mở rộng thanh điều hướng (Ctrl+B)">
+            <i id="sidebarToggleIcon" class="ph ph-sidebar-simple text-lg"></i>
+        </button>
+
+        <!-- Clean Context Breadcrumb (Avoids duplicating each page's H1 title) -->
+        <nav class="flex items-center gap-2 text-sm min-w-0" aria-label="Vị trí hiện tại">
+            <span id="topbarSubtitle" class="ink-muted font-medium hidden sm:inline">Giám sát</span>
+            <i class="ph ph-caret-right text-xs ink-muted hidden sm:inline"></i>
+            <span id="topbarTitle" class="font-semibold ink-primary truncate">Tổng Quan Hệ Thống</span>
+        </nav>
+    </div>
+
+    <div class="flex items-center gap-2 flex-shrink-0">
+        <!-- Live Precision Clock -->
+        <div class="hidden md:inline-flex topbar-telemetry-pill" title="Giờ hệ thống hiện tại">
+            <i class="ph ph-clock text-sm ink-muted"></i>
+            <span id="topbarClock">--:--:--</span>
+        </div>
+
+        <!-- Auto-Refresh Countdown (Clickable to configure scan intervals) -->
+        <button type="button" onclick="openPollingSettingsModal()" class="topbar-telemetry-pill cursor-pointer hover:opacity-85 transition" title="Bấm để cấu hình thời gian tự động quét Camera, Ổ cứng & Giao diện">
+            <span class="status-dot online"></span>
+            <span id="countdownTimer">30s</span>
+            <i class="ph ph-sliders-horizontal text-xs ink-muted"></i>
+        </button>
+
+        <!-- Clear Light / Dark Mode Switcher -->
+        <div class="segmented-control" role="group" aria-label="Chế độ giao diện">
+            <button id="btnThemeLight" type="button" onclick="applyTheme('light', true)" class="segmented-btn active" title="Giao diện Sáng">
+                <i class="ph ph-sun text-base"></i>
+                <span class="hidden sm:inline">Sáng</span>
+            </button>
+            <button id="btnThemeDark" type="button" onclick="applyTheme('dark', true)" class="segmented-btn" title="Giao diện Tối">
+                <i class="ph ph-moon text-base"></i>
+                <span class="hidden sm:inline">Tối</span>
+            </button>
+        </div>
+
+        <!-- Immediate Refresh -->
+        <button type="button" onclick="refreshCurrentTab()" class="btn btn-secondary btn-sm" title="Tải lại dữ liệu ngay">
+            <i id="btnRefreshIcon" class="ph ph-arrows-clockwise text-base"></i>
+            <span class="hidden sm:inline">Làm mới</span>
+        </button>
+    </div>
+</header>

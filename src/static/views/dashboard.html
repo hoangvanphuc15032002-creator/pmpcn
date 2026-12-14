@@ -1,0 +1,338 @@
+<!-- ======================================================================= -->
+<!-- VIEW: ENTERPRISE DASHBOARD & UNIFIED NVR/CAMERA WALLBOARD               -->
+<!-- ======================================================================= -->
+
+<!-- 1. Page Header (Clear 28-30px H1 + Purposeful Primary Actions) -->
+<section class="page-header">
+    <div>
+        <h1 class="page-title">Tổng Quan Hệ Thống Giám Sát</h1>
+        <p class="page-subtitle">Theo dõi trạng thái đầu ghi NVR, dung lượng lưu trữ theo ca trực và tín hiệu camera theo thời gian thực.</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2.5">
+        <button type="button" onclick="refreshDashboardCameras()" class="btn btn-secondary">
+            <i class="ph ph-video-camera text-base ink-online"></i>
+            <span>Quét Camera</span>
+        </button>
+        <button type="button" onclick="refreshAllNvrsStorage(this)" class="btn btn-secondary">
+            <i class="ph ph-arrows-clockwise text-base"></i>
+            <span>Làm Mới Đầu Ghi</span>
+        </button>
+        <button type="button" onclick="toggleStorageChartsFullscreen()" class="btn btn-primary" title="Phóng to toàn màn hình Đầu ghi + Camera trên 1 màn hình">
+            <i class="ph ph-corners-out text-base"></i>
+            <span>Mở Wallboard</span>
+        </button>
+    </div>
+</section>
+
+<!-- 2. Master KPI Strip (Unified 4-Column Hairline Grid, 30-34px Metrics) -->
+<section class="telemetry-strip grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4" aria-label="Chỉ số tổng quan hệ thống">
+    <!-- KPI 1: NVR Fleet -->
+    <div class="telemetry-cell flex flex-col justify-between gap-2.5">
+        <div class="flex items-center justify-between">
+            <span class="kpi-label">Thiết bị đầu ghi NVR</span>
+            <i class="ph ph-hard-drives text-lg ink-muted"></i>
+        </div>
+        <div class="flex items-baseline justify-between gap-2">
+            <div id="kpiTotalNvrs" class="kpi-value">--</div>
+            <div class="flex items-center gap-3 text-sm font-medium">
+                <span class="inline-flex items-center gap-1.5 ink-online">
+                    <span class="status-dot online"></span>
+                    <strong id="kpiOnlineNvrs" class="font-mono">0</strong> Online
+                </span>
+                <span class="inline-flex items-center gap-1.5 ink-error">
+                    <span class="w-2 h-2 rounded-full" style="background-color: var(--status-error);"></span>
+                    <strong id="kpiOfflineNvrs" class="font-mono">0</strong> Off
+                </span>
+            </div>
+        </div>
+        <div class="text-caption">Đầu ghi Dahua đang quản lý tập trung</div>
+    </div>
+
+    <!-- KPI 2: Live Offline Cameras (Actionable Drilldown) -->
+    <div class="telemetry-cell flex flex-col justify-between gap-2.5 cursor-pointer"
+        style="border-top: 3px solid var(--status-error);"
+        onclick="openCameraMonitorForNvr(null, 'offline')"
+        title="Bấm để mở Giám Sát Camera (lọc nhanh camera mất tín hiệu)">
+        <div class="flex items-center justify-between">
+            <span class="kpi-label">Camera mất tín hiệu</span>
+            <i class="ph ph-video-camera-slash text-lg ink-error"></i>
+        </div>
+        <div class="flex items-baseline justify-between gap-2">
+            <div id="kpiOfflineCameras" class="kpi-value ink-error">0</div>
+            <span class="text-sm font-semibold ink-brand inline-flex items-center gap-1">
+                <span>Kiểm tra</span>
+                <i class="ph ph-arrow-right text-sm"></i>
+            </span>
+        </div>
+        <div class="text-caption">
+            Tổng camera ghi nhận: <strong id="kpiTotalCameras" class="ink-primary font-mono">--</strong>
+        </div>
+    </div>
+
+    <!-- KPI 3: Storage Infrastructure -->
+    <div class="telemetry-cell flex flex-col justify-between gap-2">
+        <div class="flex items-center justify-between">
+            <span class="kpi-label">Hạ tầng lưu trữ HDD</span>
+            <i class="ph ph-database text-lg ink-brand"></i>
+        </div>
+        <div id="kpiStorageCapacity" class="kpi-value">--</div>
+        <div class="space-y-1.5">
+            <div class="w-full rounded-full h-2 overflow-hidden" style="background-color: var(--bg-subtle);">
+                <div id="kpiStorageBar" class="h-2 rounded-full transition-all duration-500" style="width: 0%; background-color: var(--brand-primary);"></div>
+            </div>
+            <div class="flex items-center justify-between gap-2 text-[13px]">
+                <span id="kpiStorageBadge" class="badge badge-online">Hoạt động tốt</span>
+                <span id="kpiStorageFree" class="ink-secondary font-mono truncate">Trống: --</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- KPI 4: System Availability -->
+    <div class="telemetry-cell flex flex-col justify-between gap-2.5">
+        <div class="flex items-center justify-between">
+            <span class="kpi-label">Độ sẵn sàng hệ thống</span>
+            <i class="ph ph-heartbeat text-lg ink-online"></i>
+        </div>
+        <div id="kpiUptime" class="kpi-value ink-online">--%</div>
+        <div class="flex items-center gap-2 text-caption">
+            <span class="status-dot online"></span>
+            <span>Giám sát 24/7 &middot; Web RPC2 + CGI</span>
+        </div>
+    </div>
+</section>
+
+<!-- 3. Primary Operational Workspace: Unified NVR Storage & Camera Live Matrix (Wallboard Root) -->
+<section id="storageOverviewSection" class="surface-panel overflow-hidden">
+    <div id="wallboardHeaderBar" class="surface-header flex flex-wrap items-center justify-between gap-3">
+        <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2.5">
+                <h2 class="section-title">Đầu Ghi &amp; Tình Trạng Camera Trực Tiếp</h2>
+                <span class="badge badge-neutral font-mono" id="storageBreakdownCount">0 Đầu ghi</span>
+                <button type="button" id="wallboardCamSummaryPill"
+                    onclick="exitStorageFullscreenIfActive(); openCameraMonitorForNvr(null, 'offline')"
+                    class="badge badge-online cursor-pointer hover:opacity-90 transition"
+                    title="Bấm để mở chi tiết Giám Sát Camera">
+                    <i class="ph ph-video-camera text-sm"></i>
+                    <span id="wallboardCamSummaryText">--/-- Camera Online</span>
+                </button>
+            </div>
+            <p class="wallboard-subtitle section-subtitle">Dung lượng ổ cứng, tốc độ ghi (GB/giờ), thời gian lưu còn lại và ma trận 32 kênh trên từng đầu ghi. Bấm vào ô xanh để xem ảnh trực tiếp.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+            <div class="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-md surface-subtle text-[13px] font-mono">
+                <i class="ph ph-database ink-brand text-sm"></i>
+                <span class="ink-secondary font-sans">Trống/Tổng:</span>
+                <strong id="storageBreakdownTotalSys" class="ink-primary font-semibold">--</strong>
+            </div>
+            <div id="wallboardClockBadge" class="hidden items-center gap-2 px-3 py-1.5 rounded-md surface-subtle text-[13px] font-mono ink-primary">
+                <span class="status-dot online"></span>
+                <span id="wallboardClock">--:--:--</span>
+            </div>
+            <div id="wallboardThemeSwitcher" class="hidden segmented-control" role="group" aria-label="Chế độ giao diện Wallboard">
+                <button id="btnWallboardThemeLight" type="button" onclick="applyTheme('light', true)" class="segmented-btn active" title="Wallboard Sáng">
+                    <i class="ph ph-sun text-sm"></i>
+                    <span>Sáng</span>
+                </button>
+                <button id="btnWallboardThemeDark" type="button" onclick="applyTheme('dark', true)" class="segmented-btn" title="Wallboard Tối">
+                    <i class="ph ph-moon text-sm"></i>
+                    <span>Tối</span>
+                </button>
+            </div>
+            <button type="button" id="btnDashPollingConfig" onclick="openPollingSettingsModal()" class="btn btn-secondary btn-sm" title="Tùy chỉnh thời gian tự động quét Camera, Ổ cứng NVR và Làm mới màn hình">
+                <i class="ph ph-timer text-base ink-brand"></i>
+                <span id="dashPollingSummaryLabel">Chu kỳ: 60s / 5p</span>
+            </button>
+            <button type="button" id="btnDashScanCameras" onclick="refreshDashboardCameras(this)" class="btn btn-secondary btn-sm" title="Quét nhanh tình trạng Online/Offline camera trên toàn bộ đầu ghi">
+                <i id="iconDashScanCameras" class="ph ph-video-camera text-base ink-online"></i>
+                <span id="labelDashScanCameras">Quét Camera</span>
+            </button>
+            <button type="button" id="btnDashRefreshAllNvrs" onclick="refreshAllNvrsStorage(this)" class="btn btn-secondary btn-sm" title="Cập nhật dung lượng ổ cứng mới nhất từ toàn bộ đầu ghi">
+                <i class="ph ph-arrows-clockwise text-base"></i>
+                <span>Làm Mới Đầu Ghi</span>
+            </button>
+            <button type="button" id="btnToggleStorageFullscreen" onclick="toggleStorageChartsFullscreen()" class="btn btn-primary btn-sm" title="Mở chế độ Wallboard toàn màn hình (Đầu ghi + Camera trên 1 màn hình)">
+                <i id="iconStorageFullscreen" class="ph ph-corners-out text-base"></i>
+                <span id="labelStorageFullscreen">Wallboard</span>
+            </button>
+            <button id="btnDashStorageDetailNvrs" onclick="exitStorageFullscreenIfActive(); switchTab('nvrs')" class="btn btn-ghost btn-sm" title="Xem bảng chi tiết ổ cứng và phân vùng">
+                <span>Thiết bị</span>
+                <i class="ph ph-arrow-right text-sm"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- Compact Storage % Color Rule Legend (Visible in both Dashboard & Wallboard) -->
+    <div id="wallboardLegendBar" class="px-5 py-1.5 border-b flex flex-wrap items-center justify-between gap-2 text-xs"
+        style="background-color: var(--bg-subtle); border-color: var(--border-default);">
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 ink-secondary">
+            <span class="font-semibold ink-primary">Mức trống ổ cứng:</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background-color: #38bdf8;"></span><span>&ge;70% Rất dư</span></span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background-color: #818cf8;"></span><span>40–69% Ổn định</span></span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background-color: #facc15;"></span><span>20–39% Lưu ý</span></span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background-color: #fb923c;"></span><span>10–19% Sắp đầy</span></span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background-color: #fb7185;"></span><span>&lt;10% Nguy cấp</span></span>
+        </div>
+        <div class="hidden md:flex items-center gap-3 ink-muted">
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background-color: #4ade80;"></span><span>Cam Online</span></span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background-color: #fb7185;"></span><span>Cam Mất hình</span></span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background-color: var(--border-medium);"></span><span>Kênh trống</span></span>
+        </div>
+    </div>
+
+    <!-- Live Offline / Warning Camera Fault Ticker (Shown automatically when >= 1 camera has an issue) -->
+    <div id="wallboardOfflineTicker" class="hidden px-5 py-2 border-b flex items-center gap-3 text-[13px]"
+        style="background-color: var(--status-error-bg); border-color: var(--status-error-border);">
+        <div class="flex items-center gap-2 font-semibold whitespace-nowrap flex-shrink-0 ink-error">
+            <span class="status-dot offline"></span>
+            <i class="ph ph-warning-circle text-base"></i>
+            <span id="wallboardOfflineTickerLabel">Camera sự cố:</span>
+        </div>
+        <div id="wallboardOfflineTickerItems" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar flex-1 min-w-0"></div>
+        <button type="button" onclick="exitStorageFullscreenIfActive(); openCameraMonitorForNvr(null, 'offline')"
+            class="text-[13px] font-semibold ink-error hover:underline whitespace-nowrap flex-shrink-0">
+            Mở Giám Sát &rarr;
+        </button>
+    </div>
+
+    <div id="dashboardNvrStorageGrid" class="p-4 nvr-storage-grid" style="background-color: var(--bg-canvas);">
+        <div class="w-full py-12 text-center ink-muted text-sm">
+            <i class="ph ph-spinner-gap animate-spin ink-brand text-xl mr-2 align-middle"></i>Đang tải dữ liệu đầu ghi và camera...
+        </div>
+    </div>
+    <div id="dashNvrStoragePaginationBar"></div>
+</section>
+
+<!-- 4. Full-Width Burn Rate & Shift Forecast Ledger (Zero Redundant Charts, Full Readability at 1366x768) -->
+<section class="surface-panel overflow-hidden">
+    <div class="surface-header flex flex-wrap items-center justify-between gap-3">
+        <div>
+            <div class="flex flex-wrap items-center gap-2.5">
+                <h2 class="section-title">Tốc Độ Tiêu Hao &amp; Dự Báo Ca Trực</h2>
+                <span class="badge badge-info" id="badgeHourlyShiftCurrent">Ca Sáng / Chiều</span>
+            </div>
+            <p class="section-subtitle">Ước tính tốc độ ghi (GB/giờ) và khả năng đáp ứng trọn vẹn Ca Sáng (7 giờ) và Ca Chiều (17 giờ) của từng đầu ghi.</p>
+        </div>
+        <button type="button" onclick="switchTab('shifts')" class="btn btn-secondary btn-sm" title="Mở sổ kiểm tra ca trực chi tiết theo tháng">
+            <i class="ph ph-clock-clockwise text-base ink-brand"></i>
+            <span>Mở Sổ Ca Trực</span>
+            <i class="ph ph-arrow-right text-sm"></i>
+        </button>
+    </div>
+
+    <div class="overflow-x-auto">
+        <table class="enterprise-table">
+            <thead>
+                <tr>
+                    <th>Thiết bị NVR</th>
+                    <th>Địa chỉ IP</th>
+                    <th class="col-num">Dung lượng trống</th>
+                    <th class="col-num">Tiêu hao / giờ</th>
+                    <th>Ca Sáng (7h)</th>
+                    <th>Ca Chiều (17h)</th>
+                    <th class="col-num">Thời gian còn ghi</th>
+                    <th class="text-right">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody id="dashboardHourlyBurnRatesTbody">
+                <tr>
+                    <td colspan="8" class="table-state-cell">
+                        <i class="ph ph-spinner-gap animate-spin ink-brand text-lg mr-2"></i>Đang tính toán tốc độ tiêu hao dung lượng mỗi giờ...
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+    <div id="dashBurnRatesPaginationBar"></div>
+</section>
+
+<!-- 5. Realtime Camera Offline Event Feed -->
+<section class="surface-panel overflow-hidden">
+    <div class="surface-header flex flex-wrap items-center justify-between gap-3">
+        <div>
+            <div class="flex flex-wrap items-center gap-2.5">
+                <h2 class="section-title">Nhật Ký Mất Tín Hiệu Camera</h2>
+                <span id="badgeLiveStreamActive" class="badge badge-online">
+                    <span class="status-dot online"></span>
+                    <span>Đang nhận luồng trực tiếp</span>
+                </span>
+            </div>
+            <p class="section-subtitle">Sự kiện mất và khôi phục tín hiệu do đầu ghi Dahua đẩy tức thời, đồng bộ cảnh báo vào nhóm Telegram.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            <select id="dashCamLogNvrFilter" onchange="loadDashboardOfflineCameraLogs(true)" class="form-input input-sm w-44">
+                <option value="">Tất cả đầu ghi</option>
+            </select>
+            <select id="dashCamLogTypeFilter" onchange="loadDashboardOfflineCameraLogs(true)" class="form-input input-sm w-56">
+                <option value="ALL" selected>Tất cả sự kiện Camera</option>
+                <option value="VIDEO_LOSS">Chỉ mất tín hiệu (VideoLoss)</option>
+                <option value="STREAM">Chỉ luồng trực tiếp (eventManager)</option>
+            </select>
+            <button type="button" onclick="loadDashboardOfflineCameraLogs(false)" class="btn btn-secondary btn-sm" title="Tải lại bảng log">
+                <i class="ph ph-arrows-clockwise text-base"></i>
+                <span>Làm mới</span>
+            </button>
+            <button type="button" onclick="openCameraMatrixModal()" class="btn btn-secondary btn-sm" title="Mở ma trận lọc nhanh">
+                <i class="ph ph-grid-four text-base ink-brand"></i>
+                <span>Ma trận</span>
+            </button>
+        </div>
+    </div>
+
+    <div class="overflow-x-auto">
+        <table class="enterprise-table">
+            <thead>
+                <tr>
+                    <th>Thời gian</th>
+                    <th>Đầu ghi NVR</th>
+                    <th>Kênh / Tên Camera</th>
+                    <th>Trạng thái</th>
+                    <th>Telegram</th>
+                    <th>Nguồn sự kiện</th>
+                    <th class="text-right">Kiểm tra</th>
+                </tr>
+            </thead>
+            <tbody id="cameraOfflineLogsTbody">
+                <tr>
+                    <td colspan="7" class="table-state-cell">
+                        <i class="ph ph-spinner-gap animate-spin ink-brand text-lg mr-2"></i>Đang tải nhật ký camera mất tín hiệu...
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+    <div id="dashCamLogsPaginationBar"></div>
+</section>
+
+<!-- 6. Recent System Alerts Digest -->
+<section class="surface-panel overflow-hidden">
+    <div class="surface-header flex items-center justify-between gap-3">
+        <div>
+            <h2 class="section-title">Cảnh Báo &amp; Sự Cố Hệ Thống Gần Đây</h2>
+            <p class="section-subtitle">5 cảnh báo gần nhất về kết nối đầu ghi, ổ cứng và tín hiệu camera.</p>
+        </div>
+        <button type="button" onclick="switchTab('logs')" class="btn btn-ghost btn-sm ink-brand">
+            <span>Xem toàn bộ nhật ký</span>
+            <i class="ph ph-arrow-right text-sm"></i>
+        </button>
+    </div>
+
+    <div class="overflow-x-auto">
+        <table class="enterprise-table">
+            <thead>
+                <tr>
+                    <th>Thời gian</th>
+                    <th>Thiết bị NVR</th>
+                    <th>Mức độ</th>
+                    <th>Loại sự kiện</th>
+                    <th>Nội dung chi tiết</th>
+                </tr>
+            </thead>
+            <tbody id="recentAlertsTableBody">
+                <tr>
+                    <td colspan="5" class="table-state-cell">Đang tải danh sách cảnh báo...</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</section>

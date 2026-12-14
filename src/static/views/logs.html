@@ -1,0 +1,68 @@
+<!-- ======================================================================= -->
+<!-- VIEW: SYSTEM AUDIT LOGS & ALERTS LEDGER                                 -->
+<!-- ======================================================================= -->
+
+<!-- 1. Enterprise Page Header -->
+<section class="page-header">
+    <div>
+        <h1 class="page-title">Nhật Ký &amp; Cảnh Báo Hệ Thống</h1>
+        <p class="page-subtitle">Tra cứu lịch sử sự kiện mất kết nối đầu ghi, lỗi ổ cứng, mất tín hiệu camera và xác nhận xử lý sự cố.</p>
+    </div>
+
+    <div class="flex items-center gap-2">
+        <button type="button" onclick="loadLogsData(true)" class="btn btn-secondary">
+            <i class="ph ph-arrows-clockwise text-base"></i>
+            <span>Làm mới nhật ký</span>
+        </button>
+    </div>
+</section>
+
+<!-- 2. Audit Log Ledger -->
+<section class="surface-panel overflow-hidden">
+    <div class="surface-header flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2.5 flex-1">
+            <div class="relative flex-1 sm:max-w-sm">
+                <input type="text" id="logSearchInput" oninput="filterLogsList()" placeholder="Tìm theo nội dung, đầu ghi, loại sự kiện..." class="form-input input-sm pl-9">
+                <i class="ph ph-magnifying-glass absolute left-3 top-2.5 ink-muted text-base"></i>
+            </div>
+
+            <select id="logSeverityFilter" onchange="loadLogsData(false, true)" class="form-input input-sm w-44">
+                <option value="">Tất cả mức độ</option>
+                <option value="CRITICAL">Nghiêm trọng (CRITICAL)</option>
+                <option value="WARNING">Cảnh báo (WARNING)</option>
+                <option value="INFO">Thông tin (INFO)</option>
+            </select>
+
+            <select id="logResolvedFilter" onchange="loadLogsData(false, true)" class="form-input input-sm w-44">
+                <option value="">Tất cả trạng thái</option>
+                <option value="false">Chờ xử lý</option>
+                <option value="true">Đã xử lý</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="overflow-x-auto">
+        <table class="enterprise-table">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Thời gian</th>
+                    <th>Thiết bị NVR</th>
+                    <th>Mức độ</th>
+                    <th>Loại sự kiện</th>
+                    <th>Nội dung chi tiết</th>
+                    <th>Trạng thái</th>
+                    <th class="text-right">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody id="logsTableBody">
+                <tr>
+                    <td colspan="8" class="table-state-cell">
+                        <i class="ph ph-spinner-gap animate-spin ink-brand text-lg mr-2"></i>Đang tải nhật ký hệ thống...
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+    <div id="logsPaginationBar"></div>
+</section>

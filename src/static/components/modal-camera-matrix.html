@@ -1,0 +1,176 @@
+<!-- ======================================================================= -->
+<!-- COMPONENT: 32-CHANNEL CAMERA MATRIX & LIVE SNAPSHOT MODAL DIALOGS       -->
+<!-- ======================================================================= -->
+<div id="modalCameraMatrix" class="modal-backdrop hidden" style="z-index: 60;">
+    <div class="modal-dialog max-w-6xl w-full p-6 max-h-[92vh] flex flex-col">
+        <!-- Header -->
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b flex-shrink-0" style="border-color: var(--border-default);">
+            <div>
+                <div class="flex items-center gap-2.5">
+                    <h3 class="font-display text-xl font-bold ink-primary">Nhật Ký Camera Mất Tín Hiệu</h3>
+                    <span id="matrixNvrBadge" class="badge badge-info font-mono">NVR</span>
+                </div>
+                <p class="text-sm ink-secondary mt-0.5">Sự kiện Video Loss thời gian thực được đẩy trực tiếp từ đầu thu Dahua.</p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <div id="matrixStreamStatusBadge" class="hidden sm:inline-flex badge badge-online" title="Luồng sự kiện thời gian thực">
+                    <span class="status-dot online"></span>
+                    <span>Sự kiện trực tiếp</span>
+                </div>
+
+                <select id="matrixNvrSelect" onchange="onMatrixNvrChange(this.value)" class="form-input input-sm w-44 font-medium"></select>
+
+                <button type="button" id="btnSyncCameras" onclick="handleSyncCameras()" class="btn btn-secondary btn-sm" title="Quét lại tín hiệu 32 kênh từ đầu ghi">
+                    <i id="syncCamerasIcon" class="ph ph-arrows-clockwise text-base"></i>
+                    <span class="hidden sm:inline">Quét lại</span>
+                </button>
+
+                <button type="button" onclick="closeCameraMatrixModal()" class="btn btn-ghost btn-sm px-2" title="Đóng" aria-label="Đóng">
+                    <i class="ph ph-x text-lg"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- View Mode Switcher -->
+        <div class="flex flex-wrap items-center gap-2 py-3 border-b flex-shrink-0" style="border-color: var(--border-default);">
+            <button type="button" id="tabBtnOfflineLogs" onclick="switchMatrixViewMode('LOGS')" class="btn btn-danger btn-sm">
+                <i class="ph ph-clipboard-text text-base"></i>
+                <span>Nhật ký mất tín hiệu</span>
+                <span id="tabOfflineCountBadge" class="badge badge-offline ml-1">0</span>
+            </button>
+            <button type="button" id="tabBtnGridMatrix" onclick="switchMatrixViewMode('GRID')" class="btn btn-secondary btn-sm">
+                <i class="ph ph-grid-four text-base"></i>
+                <span>Ma trận 32 kênh tham khảo</span>
+            </button>
+        </div>
+
+        <!-- VIEW 1: Live Offline Camera Logs Table -->
+        <div id="matrixOfflineLogsView" class="flex-1 overflow-y-auto pr-1 py-3.5 flex flex-col space-y-3">
+            <div class="surface-subtle px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-sm">
+                <span class="ink-secondary flex items-center gap-2">
+                    <i class="ph ph-info ink-brand text-base"></i>
+                    <span>Hiển thị các camera mất tín hiệu video (Video Loss) do đầu ghi Dahua phát hiện.</span>
+                </span>
+                <span id="logsOfflineCountLabel" class="font-mono ink-error font-bold">0 Camera mất hình</span>
+            </div>
+
+            <div class="overflow-x-auto flex-1 surface-panel">
+                <table class="enterprise-table">
+                    <thead>
+                        <tr>
+                            <th>Kênh</th>
+                            <th>Tên Camera</th>
+                            <th>Địa chỉ IP</th>
+                            <th>Trạng thái</th>
+                            <th>Thời gian sự kiện</th>
+                            <th>Nguồn</th>
+                            <th class="text-right">Kiểm tra</th>
+                        </tr>
+                    </thead>
+                    <tbody id="matrixOfflineLogsTbody">
+                        <tr>
+                            <td colspan="7" class="table-state-cell">Đang tải danh sách camera mất tín hiệu...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div id="matrixOfflineLogsPaginationBar" class="surface-panel overflow-hidden"></div>
+        </div>
+
+        <!-- VIEW 2: 32-Channel Grid View -->
+        <div id="matrixGridViewContainer" class="hidden flex-1 flex-col overflow-hidden">
+            <div class="telemetry-strip grid grid-cols-2 sm:grid-cols-4 my-3 flex-shrink-0">
+                <div class="telemetry-cell py-3 px-4 flex items-center justify-between text-sm">
+                    <span class="ink-secondary">Đã gán camera:</span>
+                    <strong id="matrixKpiConfigured" class="ink-primary font-mono font-bold">--/32</strong>
+                </div>
+                <div class="telemetry-cell py-3 px-4 flex items-center justify-between text-sm">
+                    <span class="ink-online flex items-center gap-1.5"><span class="status-dot online"></span>Có tín hiệu:</span>
+                    <strong id="matrixKpiOnline" class="ink-online font-mono font-bold">--</strong>
+                </div>
+                <div class="telemetry-cell py-3 px-4 flex items-center justify-between text-sm">
+                    <span class="ink-error flex items-center gap-1.5"><span class="status-dot offline"></span>Mất tín hiệu:</span>
+                    <strong id="matrixKpiOffline" class="ink-error font-mono font-bold">--</strong>
+                </div>
+                <div class="telemetry-cell py-3 px-4 flex items-center justify-between text-sm">
+                    <span class="ink-muted">Kênh trống:</span>
+                    <strong id="matrixKpiUnassigned" class="ink-secondary font-mono font-bold">--</strong>
+                </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 pb-3 flex-shrink-0">
+                <div class="flex flex-wrap items-center gap-1.5" id="matrixFilterPills">
+                    <button type="button" onclick="setMatrixFilter('ALL')" data-filter="ALL" class="matrix-filter-btn cam-pill active">Tất cả (32)</button>
+                    <button type="button" onclick="setMatrixFilter('ONLINE')" data-filter="ONLINE" class="matrix-filter-btn cam-pill cam-pill-success">Có tín hiệu</button>
+                    <button type="button" onclick="setMatrixFilter('OFFLINE')" data-filter="OFFLINE" class="matrix-filter-btn cam-pill cam-pill-danger">Mất tín hiệu</button>
+                    <button type="button" onclick="setMatrixFilter('UNASSIGNED')" data-filter="UNASSIGNED" class="matrix-filter-btn cam-pill">Kênh trống</button>
+                </div>
+
+                <div class="relative w-full sm:w-64">
+                    <input type="text" id="matrixSearchInput" oninput="filterMatrixGrid()" placeholder="Tìm kênh, tên camera, IP..." class="form-input input-sm pl-9 w-full">
+                    <i class="ph ph-magnifying-glass absolute left-3 top-2.5 ink-muted text-base"></i>
+                </div>
+            </div>
+
+            <div class="flex-1 overflow-y-auto pr-1">
+                <div id="matrixGrid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5"></div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="pt-3.5 mt-2 section-divider text-sm ink-secondary flex items-center justify-between flex-shrink-0">
+            <div class="flex flex-wrap items-center gap-4 text-[13px]">
+                <span class="flex items-center gap-1.5"><span class="status-dot online"></span>Có hình ảnh</span>
+                <span class="flex items-center gap-1.5"><span class="status-dot offline"></span>Mất hình (Video Loss)</span>
+                <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full inline-block" style="background-color: var(--border-strong);"></span>Kênh trống</span>
+            </div>
+            <button type="button" onclick="closeCameraMatrixModal()" class="btn btn-secondary btn-sm">Đóng</button>
+        </div>
+    </div>
+</div>
+
+<!-- Sub-Modal: Live Snapshot Frame Preview -->
+<div id="modalSnapshotPreview" class="modal-backdrop hidden" style="z-index: 70;">
+    <div class="modal-dialog max-w-2xl w-full p-6 flex flex-col">
+        <div class="flex items-start justify-between gap-3 pb-3.5 border-b" style="border-color: var(--border-default);">
+            <div>
+                <h4 id="snapshotModalTitle" class="font-display text-lg font-bold ink-primary flex items-center gap-2">
+                    <span>Xem Hình Ảnh Trực Tiếp</span>
+                    <span id="snapshotModalChannelBadge" class="badge badge-info font-mono">CH 01</span>
+                </h4>
+                <p id="snapshotModalSubtitle" class="text-[13px] ink-secondary font-mono mt-0.5">Đang tải thông tin camera...</p>
+            </div>
+            <div class="flex items-center gap-2">
+                <button type="button" onclick="refreshCurrentSnapshot()" class="btn btn-secondary btn-sm" title="Tải lại ảnh mới">
+                    <i id="btnRefreshSnapshotIcon" class="ph ph-arrows-clockwise text-base"></i>
+                    <span>Làm mới</span>
+                </button>
+                <button type="button" onclick="closeSnapshotModal()" class="btn btn-ghost btn-sm px-2" aria-label="Đóng">
+                    <i class="ph ph-x text-lg"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Snapshot Viewport -->
+        <div class="my-4 bg-slate-950 rounded-md overflow-hidden flex items-center justify-center min-h-[320px] max-h-[520px] border relative" style="border-color: var(--border-default);">
+            <div id="snapshotLoadingSpinner" class="absolute inset-0 flex items-center justify-center bg-slate-950/85 z-10">
+                <div class="text-center text-slate-300">
+                    <i class="ph ph-spinner-gap animate-spin text-3xl text-blue-400 mb-2"></i>
+                    <p class="text-sm">Đang lấy khung hình từ camera...</p>
+                </div>
+            </div>
+            <img id="snapshotImage" src="" alt="Live Camera Snapshot" class="w-full h-auto object-contain max-h-[520px] hidden" onload="onSnapshotLoaded()" onerror="onSnapshotError()">
+            <div id="snapshotErrorState" class="hidden text-center p-6 text-red-400">
+                <i class="ph ph-video-camera-slash text-4xl mb-2"></i>
+                <p class="text-sm font-semibold">Không thể lấy khung hình</p>
+                <p class="text-xs text-slate-400 mt-1">Camera đang mất tín hiệu hoặc đầu ghi không phản hồi luồng ảnh.</p>
+            </div>
+        </div>
+
+        <div class="flex items-center justify-between text-[13px] ink-muted pt-3 section-divider">
+            <span id="snapshotTimestamp" class="font-mono">Thời gian: --:--:--</span>
+            <button type="button" onclick="closeSnapshotModal()" class="btn btn-secondary btn-sm">Đóng</button>
+        </div>
+    </div>
+</div>

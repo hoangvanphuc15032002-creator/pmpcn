@@ -1,0 +1,266 @@
+<!-- ======================================================================= -->
+<!-- COMPONENT: REAL SHIFT DATA IMPORT MODAL DIALOG                          -->
+<!-- ======================================================================= -->
+<div id="seedSampleModal" class="modal-backdrop hidden" style="z-index: 60;">
+    <div class="modal-dialog max-w-4xl w-full max-h-[92vh] p-6 flex flex-col space-y-4">
+        <!-- Modal Header -->
+        <div class="flex items-start justify-between gap-4 pb-4 border-b flex-shrink-0" style="border-color: var(--border-default);">
+            <div>
+                <h3 class="font-display text-xl font-bold ink-primary tracking-tight">Nạp Dữ Liệu Thật Cho Từng Đầu Ghi</h3>
+                <p class="text-sm ink-secondary mt-1">Hỗ trợ tải file Excel/CSV sổ trực, nhập tay/dán bảng hoặc đọc dung lượng thực tế trực tiếp từ đầu ghi NVR.</p>
+            </div>
+            <button type="button" onclick="closeSeedSampleModal()" class="btn btn-ghost btn-sm px-2 flex-shrink-0" title="Đóng" aria-label="Đóng">
+                <i class="ph ph-x text-lg"></i>
+            </button>
+        </div>
+
+        <!-- 3 Import Mode Switcher Tabs -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 flex-shrink-0 p-1.5 rounded-md surface-subtle">
+            <button type="button" onclick="switchSeedImportTab('excel')" id="seedTabBtn-excel"
+                class="px-3 py-2.5 rounded text-sm font-semibold flex items-center justify-center gap-2 transition bg-blue-600 text-white">
+                <i class="ph ph-file-xls text-base"></i>
+                <span>1. Tải File Excel / CSV</span>
+            </button>
+            <button type="button" onclick="switchSeedImportTab('manual')" id="seedTabBtn-manual"
+                class="px-3 py-2.5 rounded text-sm font-semibold flex items-center justify-center gap-2 transition ink-secondary hover:ink-primary">
+                <i class="ph ph-keyboard text-base"></i>
+                <span>2. Nhập / Dán Cho Đầu Ghi</span>
+            </button>
+            <button type="button" onclick="switchSeedImportTab('live')" id="seedTabBtn-live"
+                class="px-3 py-2.5 rounded text-sm font-semibold flex items-center justify-center gap-2 transition ink-secondary hover:ink-primary">
+                <i class="ph ph-hard-drives text-base"></i>
+                <span>3. Quét Từ Đầu Ghi Thực Tế</span>
+            </button>
+        </div>
+
+        <!-- Scrollable Modal Body -->
+        <div class="overflow-y-auto flex-1 space-y-4 pr-1">
+
+            <!-- MODE 1: EXCEL / CSV UPLOAD & PREVIEW -->
+            <div id="seedPanel-excel" class="space-y-4">
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-3.5 p-4 rounded-md surface-subtle">
+                    <div class="md:col-span-5">
+                        <label class="form-label" for="excelOnlyNvrSelect">Phạm vi đầu ghi cần nạp</label>
+                        <select id="excelOnlyNvrSelect" onchange="renderExcelPreviewTable()" class="form-input input-sm">
+                            <option value="">Tất cả các đầu ghi được ghép trong file</option>
+                        </select>
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="form-label" for="excelFilterMonth">Lọc tháng</label>
+                        <select id="excelFilterMonth" class="form-input input-sm">
+                            <option value="">Tất cả</option>
+                        </select>
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="form-label" for="excelFilterYear">Lọc năm</label>
+                        <select id="excelFilterYear" class="form-input input-sm">
+                            <option value="">Tất cả</option>
+                        </select>
+                    </div>
+                    <div class="md:col-span-3 flex items-end">
+                        <button type="button" onclick="downloadShiftTemplateXlsx()" class="btn btn-secondary btn-sm w-full">
+                            <i class="ph ph-download-simple ink-online text-base"></i>
+                            <span>Tải File Mẫu (.xlsx)</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- File Upload Drop Box -->
+                <div class="p-4 rounded-md border-2 border-dashed space-y-3" style="border-color: var(--border-medium); background-color: var(--bg-subtle);">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="space-y-1">
+                            <label for="excelFileInput" class="block text-sm font-semibold ink-primary">
+                                Chọn File Sổ Trực (.xlsx, .xlsm, .csv)
+                            </label>
+                            <p class="text-[13px] ink-secondary">
+                                Hỗ trợ cấu trúc sổ trực: <code class="font-semibold">NGÀY THÁNG</code>, <code class="font-semibold">BUỔI</code> (Sáng/Chiều), <code class="font-semibold">NGƯỜI KIỂM TRA</code> và cột đầu ghi dạng <code class="font-semibold">Còn/Tổng GB</code>.
+                            </p>
+                        </div>
+                        <div class="flex items-center flex-shrink-0">
+                            <input type="file" id="excelFileInput" accept=".xlsx,.xlsm,.csv,.txt,.tsv"
+                                onchange="handleExcelFileSelected()"
+                                class="text-sm ink-secondary file:mr-3 file:py-2 file:px-3.5 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-700 cursor-pointer" />
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-3 pt-2.5 section-divider">
+                        <label class="inline-flex items-center gap-2 text-sm ink-primary cursor-pointer select-none">
+                            <input type="checkbox" id="excelReplaceExisting" class="w-4 h-4 rounded accent-blue-600" />
+                            <span>Xóa dữ liệu cũ của các đầu ghi đang nạp trước khi lưu <span class="ink-muted">(mặc định: chỉ ghi đè ca trùng ngày/ca)</span></span>
+                        </label>
+                        <div id="excelSheetSelectWrap" class="hidden flex items-center gap-2">
+                            <label class="text-sm ink-secondary">Sheet:</label>
+                            <select id="excelSheetSelect" onchange="handleExcelFileSelected(true)" class="form-input input-sm"></select>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="excelPreviewLoading" class="hidden p-4 rounded-md status-box-info text-center text-sm">
+                    <i class="ph ph-spinner-gap animate-spin mr-2"></i>Đang phân tích cấu trúc file và nhận diện các cột đầu ghi...
+                </div>
+
+                <div id="excelPreviewWarnings" class="hidden p-3.5 rounded-md status-box-warning text-sm space-y-1"></div>
+
+                <div id="excelPreviewContainer" class="hidden space-y-4">
+                    <div class="surface-panel overflow-hidden">
+                        <div class="surface-header py-3 flex items-center justify-between">
+                            <span class="component-title">Ghép cột dữ liệu trong file vào đầu ghi hệ thống</span>
+                            <span id="excelPreviewRowCountBadge" class="badge badge-online font-mono"></span>
+                        </div>
+                        <div class="overflow-x-auto max-h-56 overflow-y-auto">
+                            <table class="enterprise-table">
+                                <thead>
+                                    <tr>
+                                        <th>Tên cột trong file</th>
+                                        <th>Trạng thái nhận diện</th>
+                                        <th>Dữ liệu đọc thử</th>
+                                        <th>Ghép với đầu ghi (NVR)</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="excelColumnMappingBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="surface-panel overflow-hidden">
+                        <div class="surface-header py-3 flex items-center justify-between">
+                            <span class="component-title">Xem trước dữ liệu sẽ nạp (Tối đa 25 ca đầu)</span>
+                            <span class="text-caption">Kiểm tra lại trước khi bấm Nạp dữ liệu</span>
+                        </div>
+                        <div class="overflow-x-auto max-h-56 overflow-y-auto">
+                            <table class="enterprise-table">
+                                <thead id="excelPreviewRowsHead"></thead>
+                                <tbody id="excelPreviewRowsBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- MODE 2: MANUAL ENTRY / PASTE PER NVR -->
+            <div id="seedPanel-manual" class="hidden space-y-4">
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-3.5 p-4 rounded-md surface-subtle">
+                    <div class="md:col-span-7">
+                        <label class="form-label" for="manualNvrSelect">Chọn đầu ghi cần nhập dữ liệu thật <span class="form-required">*</span></label>
+                        <select id="manualNvrSelect" onchange="updateManualNvrInfoHint()" class="form-input input-sm"></select>
+                    </div>
+                    <div class="md:col-span-5 flex items-end">
+                        <div id="manualNvrHintBadge" class="w-full px-3 py-2 rounded-md surface-panel text-[13px] ink-secondary font-mono">
+                            Chưa chọn đầu ghi
+                        </div>
+                    </div>
+                </div>
+
+                <div class="p-4 rounded-md surface-subtle space-y-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <label class="text-sm font-semibold ink-brand flex items-center gap-1.5">
+                            <i class="ph ph-clipboard text-base"></i>
+                            <span>Dán nhanh từ Excel / Sổ ghi chép (Tùy chọn)</span>
+                        </label>
+                        <button type="button" onclick="parseManualPasteIntoTable()" class="btn btn-secondary btn-sm">
+                            <i class="ph ph-magic-wand ink-brand text-base"></i>
+                            <span>Phân tích vào bảng dưới</span>
+                        </button>
+                    </div>
+                    <textarea id="manualPasteInput" rows="3"
+                        class="form-input font-mono text-[13px]"
+                        placeholder="Mỗi dòng 1 ca (ngăn cách bằng Tab, | hoặc dấu chấm phẩy ;):&#10;DD/MM/YYYY&#9;Sáng&#9;Người kiểm tra&#9;Trống/Tổng&#10;DD/MM/YYYY&#9;Chiều&#9;Người kiểm tra&#9;Trống/Tổng"></textarea>
+                </div>
+
+                <div class="surface-panel overflow-hidden">
+                    <div class="surface-header py-3 flex flex-wrap items-center justify-between gap-2">
+                        <span class="component-title">Danh sách các ca kiểm tra thực tế</span>
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="addManualShiftRow()" class="btn btn-primary btn-sm">
+                                <i class="ph ph-plus text-base"></i><span>Thêm dòng ca</span>
+                            </button>
+                            <button type="button" onclick="resetManualShiftRows()" class="btn btn-secondary btn-sm">
+                                Làm trống
+                            </button>
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto max-h-60 overflow-y-auto">
+                        <table class="enterprise-table">
+                            <thead>
+                                <tr>
+                                    <th class="w-40">Ngày kiểm tra</th>
+                                    <th class="w-44">Ca trực</th>
+                                    <th>Người kiểm tra</th>
+                                    <th class="w-56">Dung lượng (Còn/Tổng GB)</th>
+                                    <th class="text-center w-16">Xóa</th>
+                                </tr>
+                            </thead>
+                            <tbody id="manualRowsBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <label class="inline-flex items-center gap-2 text-sm ink-primary cursor-pointer select-none">
+                    <input type="checkbox" id="manualReplaceExisting" class="w-4 h-4 rounded accent-blue-600" />
+                    <span>Xóa toàn bộ dữ liệu cũ của đầu ghi này trước khi lưu <span class="ink-muted">(mặc định: chỉ ghi đè ca trùng ngày/ca)</span></span>
+                </label>
+            </div>
+
+            <!-- MODE 3: LIVE NVR HDD CAPTURE -->
+            <div id="seedPanel-live" class="hidden space-y-4">
+                <div class="p-4 rounded-md status-box-online text-sm space-y-1">
+                    <div class="font-semibold flex items-center gap-2">
+                        <i class="ph ph-hard-drives text-lg"></i>
+                        <span>Đọc dung lượng ổ cứng thực tế trực tiếp từ đầu ghi Dahua</span>
+                    </div>
+                    <p class="leading-relaxed opacity-90">
+                        Hệ thống sẽ kết nối trực tiếp tới thiết bị NVR để lấy số GB trống &amp; tổng dung lượng thực tế hiện tại, lưu thành ca kiểm tra thật và tự động tính lại tốc độ tiêu hao (GB/h).
+                    </p>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-md surface-subtle">
+                    <div class="sm:col-span-2">
+                        <label class="form-label" for="liveNvrSelect">Chọn đầu ghi cần quét</label>
+                        <select id="liveNvrSelect" class="form-input">
+                            <option value="">Tất cả các đầu ghi đang hoạt động</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label" for="liveDateInput">Ngày kiểm tra</label>
+                        <input type="date" id="liveDateInput" class="form-input" />
+                    </div>
+                    <div>
+                        <label class="form-label" for="liveShiftSelect">Ca trực</label>
+                        <select id="liveShiftSelect" class="form-input">
+                            <option value="MORNING">Ca Sáng (07h - 14h)</option>
+                            <option value="AFTERNOON">Ca Chiều (14h - 07h)</option>
+                        </select>
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="form-label" for="liveInspectorInput">Người kiểm tra</label>
+                        <input type="text" id="liveInspectorInput" class="form-input" placeholder="Nhập họ tên người kiểm tra" />
+                    </div>
+                    <div class="sm:col-span-2 space-y-2.5 pt-1">
+                        <label class="flex items-center gap-2.5 text-sm ink-primary cursor-pointer select-none">
+                            <input type="checkbox" id="liveReplaceExisting" class="w-4 h-4 rounded accent-blue-600" />
+                            <span>Xóa dữ liệu lịch sử cũ của đầu ghi đã chọn trước khi lưu <span class="ink-muted">(mặc định: chỉ ghi đè ca trùng ngày/ca)</span></span>
+                        </label>
+                        <label class="flex items-center gap-2.5 text-sm ink-primary cursor-pointer select-none">
+                            <input type="checkbox" id="liveSendTelegram" class="w-4 h-4 rounded accent-blue-600" />
+                            <span>Gửi báo cáo dung lượng vừa quét vào nhóm Telegram</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal Footer -->
+        <div class="pt-4 section-divider flex items-center justify-between flex-shrink-0 gap-3">
+            <span class="text-[13px] ink-secondary hidden sm:inline">
+                <i class="ph ph-calculator ink-brand mr-1"></i>Sau khi lưu, tốc độ tiêu hao GB/h thực tế sẽ tự động được tính lại.
+            </span>
+            <div class="flex items-center gap-2.5 ml-auto">
+                <button type="button" onclick="closeSeedSampleModal()" class="btn btn-secondary">Hủy bỏ</button>
+                <button type="button" onclick="submitSeedSampleData()" id="btnSubmitSeed" class="btn btn-primary">
+                    <i class="ph ph-cloud-arrow-up text-base"></i>
+                    <span>Nạp Dữ Liệu Thật &amp; Tính GB/h</span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>

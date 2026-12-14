@@ -1,0 +1,52 @@
+<!-- ======================================================================= -->
+<!-- VIEW: NVR DEVICE INVENTORY & DAHUA LOCAL STORE                          -->
+<!-- ======================================================================= -->
+
+<!-- 1. Enterprise Page Header -->
+<section class="page-header">
+    <div>
+        <h1 class="page-title">Thiết Bị Đầu Ghi NVR</h1>
+        <p class="page-subtitle">Quản lý thông tin kết nối đầu ghi, trạng thái từng ổ cứng (HDD Local Store), phân vùng và tài khoản truy cập.</p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+        <button type="button" id="btnNvrsBulkCreds" onclick="openBulkCredentialsModal()" class="btn btn-secondary" title="Cài đặt tài khoản/mật khẩu/giao thức hàng loạt cho nhiều đầu ghi">
+            <i class="ph ph-key text-base ink-warning"></i>
+            <span>Cài mật khẩu hàng loạt</span>
+        </button>
+        <button type="button" id="btnNvrsRefreshAll" onclick="refreshAllNvrsStorage(this)" class="btn btn-secondary" title="Kết nối toàn bộ đầu ghi để cập nhật dung lượng ổ cứng mới nhất">
+            <i class="ph ph-arrows-clockwise text-base"></i>
+            <span>Làm Mới Ổ Cứng</span>
+        </button>
+        <button id="btnAddNvr" onclick="openNvrModal()" class="btn btn-primary">
+            <i class="ph ph-plus text-base"></i>
+            <span>Thêm NVR Mới</span>
+        </button>
+    </div>
+</section>
+
+<!-- 2. Search & Status Filter Bar -->
+<section class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1 max-w-2xl">
+        <div class="relative flex-1">
+            <input type="text" id="nvrSearchInput" oninput="filterNvrsList()" placeholder="Tìm theo tên đầu ghi, địa chỉ IP, vị trí lắp đặt..." class="form-input pl-10">
+            <i class="ph ph-magnifying-glass absolute left-3 top-3 ink-muted text-base"></i>
+        </div>
+        <select id="nvrStatusFilter" onchange="filterNvrsList()" class="form-input sm:w-48">
+            <option value="ALL">Tất cả trạng thái</option>
+            <option value="ONLINE">Đang hoạt động (ONLINE)</option>
+            <option value="OFFLINE">Mất kết nối (OFFLINE)</option>
+            <option value="WARNING">Cảnh báo (WARNING)</option>
+            <option value="ERROR">Lỗi ổ cứng (ERROR)</option>
+        </select>
+    </div>
+</section>
+
+<!-- 3. NVR Device & Local Store Grid -->
+<div id="nvrsGridContainer" class="grid grid-cols-1 xl:grid-cols-2 gap-5">
+    <div class="col-span-full py-16 text-center ink-muted">
+        <i class="ph ph-spinner-gap animate-spin text-2xl ink-brand mb-2 inline-block"></i>
+        <p class="text-sm">Đang nạp danh sách thiết bị NVR...</p>
+    </div>
+</div>
+<div id="nvrsPaginationBar" class="surface-panel overflow-hidden"></div>

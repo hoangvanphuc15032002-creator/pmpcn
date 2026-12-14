@@ -1,0 +1,132 @@
+<!-- ======================================================================= -->
+<!-- COMPONENT: ADD / EDIT NVR DEVICE MODAL DIALOG                           -->
+<!-- ======================================================================= -->
+<div id="modalNvr" class="modal-backdrop hidden">
+    <div class="modal-dialog max-w-2xl w-full p-6 max-h-[92vh] overflow-y-auto">
+        <div class="flex items-start justify-between gap-4 pb-4 border-b" style="border-color: var(--border-default);">
+            <div>
+                <h3 id="modalNvrTitle" class="font-display text-xl font-bold ink-primary tracking-tight">Thêm Thiết Bị NVR Mới</h3>
+                <p class="text-sm ink-secondary mt-1">Sau khi lưu, hệ thống tự động quét trạng thái camera và dung lượng ổ cứng thực tế.</p>
+            </div>
+            <button type="button" onclick="closeNvrModal()" class="btn btn-ghost btn-sm px-2 flex-shrink-0" title="Đóng" aria-label="Đóng">
+                <i class="ph ph-x text-lg"></i>
+            </button>
+        </div>
+
+        <form id="formNvr" class="space-y-5 mt-5">
+            <input type="hidden" id="nvrIdInput">
+
+            <!-- Group 1: Identification -->
+            <div class="space-y-3.5">
+                <h4 class="form-group-heading">1. Thông tin định danh thiết bị</h4>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="form-label" for="nvrNameInput">Tên thiết bị NVR <span class="form-required">*</span></label>
+                        <input type="text" id="nvrNameInput" class="form-input" placeholder="VD: BL, BL2, BXT, Kho, Xe nâng" required>
+                    </div>
+                    <div>
+                        <label class="form-label" for="nvrModelInput">Model đầu ghi</label>
+                        <input type="text" id="nvrModelInput" class="form-input font-mono" placeholder="Tự nhận diện (VD: DHI-NVR5232-EI)">
+                    </div>
+                </div>
+                <div>
+                    <label class="form-label" for="nvrLocationInput">Vị trí lắp đặt / Ghi chú</label>
+                    <input type="text" id="nvrLocationInput" class="form-input" placeholder="VD: Phòng kỹ thuật trạm BL2">
+                </div>
+            </div>
+
+            <!-- Group 2: Network & Credentials -->
+            <div class="space-y-3.5">
+                <h4 class="form-group-heading">2. Kết nối mạng &amp; tài khoản truy cập</h4>
+                <div class="grid grid-cols-12 gap-3.5">
+                    <div class="col-span-4 sm:col-span-3">
+                        <label class="form-label" for="nvrSchemeInput">Giao thức</label>
+                        <select id="nvrSchemeInput" class="form-input font-mono">
+                            <option value="http">HTTP</option>
+                            <option value="https">HTTPS</option>
+                        </select>
+                    </div>
+                    <div class="col-span-8 sm:col-span-6">
+                        <label class="form-label" for="nvrIpInput">Địa chỉ IP / Hostname <span class="form-required">*</span></label>
+                        <input type="text" id="nvrIpInput" class="form-input font-mono" placeholder="192.168.1.100 hoặc WAN IP" required>
+                    </div>
+                    <div class="col-span-12 sm:col-span-3">
+                        <label class="form-label" for="nvrPortInput">Cổng Web <span class="form-required">*</span></label>
+                        <input type="number" id="nvrPortInput" class="form-input font-mono" value="80" min="1" max="65535" required>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="form-label" for="nvrUsernameInput">Tài khoản Dahua <span class="form-required">*</span></label>
+                        <input type="text" id="nvrUsernameInput" class="form-input font-mono" value="admin" required>
+                    </div>
+                    <div>
+                        <label class="form-label" for="nvrPasswordInput">Mật khẩu Dahua</label>
+                        <div class="relative">
+                            <input type="password" id="nvrPasswordInput" class="form-input pr-11" placeholder="Mật khẩu thiết bị" autocomplete="new-password">
+                            <button type="button" onclick="toggleNvrPasswordVisibility()" class="absolute inset-y-0 right-0 px-3 flex items-center ink-muted hover:ink-primary transition" title="Ẩn/Hiện mật khẩu">
+                                <i id="iconToggleNvrPwd" class="ph ph-eye text-lg"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Group 3: Scanning & Storage Monitoring -->
+            <div class="space-y-3.5">
+                <h4 class="form-group-heading">3. Cấu hình quét camera &amp; giám sát ổ cứng</h4>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div class="sm:col-span-2">
+                        <label class="form-label" for="nvrProtocolInput">Chế độ API quét camera</label>
+                        <select id="nvrProtocolInput" class="form-input">
+                            <option value="auto">Tự động (Web RPC2 → HTTP CGI)</option>
+                            <option value="rpc2">Chỉ Web RPC2 (Nhanh cho dòng 4KS2 / EI)</option>
+                            <option value="cgi">Chỉ HTTP CGI (Digest Auth)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label" for="nvrTotalChannelsInput">Số kênh tối đa</label>
+                        <input type="number" id="nvrTotalChannelsInput" class="form-input font-mono" value="32" min="1" max="256">
+                    </div>
+                </div>
+
+                <!-- Per-NVR Storage Monitoring Toggle -->
+                <div class="surface-subtle rounded-md p-3.5 border flex items-start justify-between gap-4" style="border-color: var(--border-default);">
+                    <div class="min-w-0">
+                        <label for="nvrCheckStorageInput" class="text-sm font-semibold ink-primary flex items-center gap-2 cursor-pointer">
+                            <i class="ph ph-hard-drives ink-brand text-base"></i>
+                            <span>Kiểm tra dung lượng ổ cứng (HDD &amp; Ca trực)</span>
+                        </label>
+                        <p class="text-[13px] ink-secondary mt-1 leading-relaxed">
+                            Tắt tùy chọn này nếu đầu ghi đã đủ lưu trữ xoay vòng dài hạn (VD: 6 tháng) và chỉ cần giám sát tình trạng Camera Online/Offline.
+                        </p>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer flex-shrink-0 mt-0.5" title="Bật hoặc tắt kiểm tra dung lượng ổ cứng cho đầu ghi này">
+                        <input type="checkbox" id="nvrCheckStorageInput" class="sr-only peer" checked>
+                        <div class="w-11 h-6 rounded-full peer transition-colors bg-slate-300 dark:bg-slate-600 peer-checked:bg-blue-600 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-5"></div>
+                    </label>
+                </div>
+
+                <div class="flex items-start gap-2.5 p-3 rounded-md status-box-info text-[13px] leading-relaxed">
+                    <i class="ph ph-info text-base flex-shrink-0 mt-0.5"></i>
+                    <span>Nếu bật kiểm tra dung lượng, khuyến nghị cấp quyền <strong>Store Management + Monitor + System Info</strong> cho tài khoản trên đầu ghi để đọc đủ dữ liệu ổ cứng và sự kiện mất camera.</span>
+                </div>
+            </div>
+
+            <!-- Inline Test Connection Diagnostic Panel -->
+            <div id="nvrTestDiagnosticBox" class="hidden rounded-md p-3.5 text-sm border space-y-1.5"></div>
+
+            <div class="pt-4 section-divider flex flex-wrap items-center justify-between gap-2.5">
+                <button type="button" onclick="testNvrConnectionFromModal()" id="btnTestNvrConn" class="btn btn-secondary">
+                    <i class="ph ph-plugs-connected ink-brand text-base"></i>
+                    <span>Kiểm tra kết nối</span>
+                </button>
+                <div class="flex items-center gap-2 ml-auto">
+                    <button type="button" onclick="closeNvrModal()" class="btn btn-secondary">Hủy bỏ</button>
+                    <button type="submit" id="btnSubmitNvr" class="btn btn-primary">Lưu &amp; Đồng bộ ngay</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>

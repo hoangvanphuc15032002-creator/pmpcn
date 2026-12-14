@@ -1,0 +1,100 @@
+<!-- ======================================================================= -->
+<!-- COMPONENT: ENTERPRISE LEFT NAVIGATION SIDEBAR                           -->
+<!-- ======================================================================= -->
+<aside class="app-sidebar" id="appSidebar" aria-label="Điều hướng chính">
+    <!-- Brand Header -->
+    <div class="sidebar-header justify-between">
+        <div class="flex items-center gap-3 min-w-0">
+            <div class="w-9 h-9 rounded-md flex items-center justify-center flex-shrink-0"
+                style="background-color: var(--brand-primary); color: #ffffff;">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="4" width="18" height="16" rx="2.5"></rect>
+                    <circle cx="12" cy="12" r="3.5"></circle>
+                    <circle cx="17.5" cy="7.5" r="1" fill="currentColor" stroke="none"></circle>
+                </svg>
+            </div>
+            <div class="sidebar-title-box overflow-hidden">
+                <div class="font-display text-[15px] font-bold ink-primary tracking-tight leading-tight truncate">
+                    NVR Operations
+                </div>
+                <span class="text-xs ink-muted block leading-tight mt-0.5 truncate">Quản trị Camera &amp; Lưu trữ</span>
+            </div>
+        </div>
+        <button type="button" onclick="closeMobileSidebar()" class="lg:hidden p-1.5 rounded-md ink-secondary hover:ink-primary" aria-label="Đóng menu">
+            <i class="ph ph-x text-lg"></i>
+        </button>
+    </div>
+
+    <!-- Grouped Business Navigation -->
+    <nav class="flex-1 px-3 py-2 overflow-y-auto">
+        <div class="sidebar-section-label">Giám sát</div>
+
+        <a onclick="switchTab('dashboard')" id="navItemDashboard" data-tab="dashboard" class="nav-link active" title="Tổng Quan Hệ Thống">
+            <i class="nav-icon ph ph-squares-four"></i>
+            <span class="truncate">Tổng Quan</span>
+        </a>
+
+        <a onclick="switchTab('cameras')" id="navItemCameras" data-tab="cameras" class="nav-link" title="Giám Sát Camera (Online / Offline)">
+            <i class="nav-icon ph ph-video-camera"></i>
+            <span class="flex-1 truncate">Giám Sát Camera</span>
+            <span id="sidebarOfflineCamBadge" class="hidden ml-auto px-2 py-0.5 rounded-full text-xs font-mono font-bold leading-none"
+                style="background-color: var(--status-error); color: #ffffff;">0</span>
+        </a>
+
+        <a onclick="switchTab('nvrs')" id="navItemNvrs" data-tab="nvrs" class="nav-link" title="Thiết Bị NVR & Ổ Cứng">
+            <i class="nav-icon ph ph-hard-drives"></i>
+            <span class="truncate">Thiết Bị NVR</span>
+        </a>
+
+        <div class="sidebar-section-label">Vận hành</div>
+
+        <a onclick="switchTab('shifts')" id="navItemShifts" data-tab="shifts" class="nav-link" title="Kiểm Tra Ca Trực (07h & 14h)">
+            <i class="nav-icon ph ph-clock-clockwise"></i>
+            <span class="truncate">Kiểm Tra Ca Trực</span>
+        </a>
+
+        <a onclick="switchTab('logs')" id="navItemLogs" data-tab="logs" class="nav-link" title="Nhật Ký & Cảnh Báo">
+            <i class="nav-icon ph ph-bell-ringing"></i>
+            <span class="truncate">Nhật Ký &amp; Cảnh Báo</span>
+        </a>
+
+        <div class="sidebar-section-label">Hệ thống</div>
+
+        <a onclick="switchTab('settings')" id="navItemSettings" data-tab="settings" class="nav-link" title="Cấu Hình Telegram & Quét Nền">
+            <i class="nav-icon ph ph-paper-plane-tilt"></i>
+            <span class="truncate">Cấu Hình Telegram</span>
+        </a>
+
+        <a onclick="switchTab('users')" id="navItemUsers" data-tab="users" class="nav-link hidden" title="Quản Trị Người Dùng">
+            <i class="nav-icon ph ph-users-three"></i>
+            <span class="truncate">Quản Trị Người Dùng</span>
+        </a>
+    </nav>
+
+    <!-- Live System Heartbeat -->
+    <div class="sidebar-status-strip mx-3 mb-2.5 px-3 py-2 rounded-md surface-subtle flex items-center justify-between text-xs ink-secondary">
+        <span class="flex items-center gap-2 font-medium">
+            <span class="status-dot online"></span>
+            <span>Giám sát trực tuyến</span>
+        </span>
+        <span class="font-mono ink-muted">RPC2/CGI</span>
+    </div>
+
+    <!-- Operator Profile Footer -->
+    <div class="sidebar-footer px-3 py-3 section-divider">
+        <div class="sidebar-footer-inner flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-9 h-9 rounded-md surface-subtle flex items-center justify-center ink-brand text-lg flex-shrink-0">
+                    <i class="ph ph-user-circle"></i>
+                </div>
+                <div class="sidebar-user-info min-w-0">
+                    <p id="sidebarUserName" class="text-sm font-semibold ink-primary truncate leading-tight">Administrator</p>
+                    <span id="sidebarUserRole" class="badge badge-neutral mt-0.5 text-[11px] py-0.5 px-1.5">SUPER_ADMIN</span>
+                </div>
+            </div>
+            <button type="button" onclick="logout()" class="btn btn-ghost btn-sm px-2" title="Đăng xuất khỏi hệ thống" aria-label="Đăng xuất">
+                <i class="ph ph-sign-out text-lg"></i>
+            </button>
+        </div>
+    </div>
+</aside>

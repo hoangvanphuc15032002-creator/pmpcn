@@ -1,0 +1,68 @@
+<!-- ======================================================================= -->
+<!-- COMPONENT: CAMERA SCAN & OUTAGE HISTORY MODAL                           -->
+<!-- ======================================================================= -->
+<div id="modalCameraHistory" class="modal-backdrop hidden" style="z-index: 65;">
+    <div class="modal-dialog max-w-5xl w-full p-6 max-h-[90vh] flex flex-col">
+        <div class="flex items-start justify-between gap-4 pb-4 border-b flex-shrink-0" style="border-color: var(--border-default);">
+            <div>
+                <h3 class="font-display text-xl font-bold ink-primary tracking-tight">Lịch Sử Quét &amp; Camera Mất Tín Hiệu</h3>
+                <p id="camHistMetaSub" class="text-sm ink-secondary mt-1">Lưu tối đa 200 lần quét gần nhất trong cơ sở dữ liệu.</p>
+            </div>
+            <button type="button" onclick="closeCameraHistoryModal()" class="btn btn-ghost btn-sm px-2 flex-shrink-0" title="Đóng" aria-label="Đóng">
+                <i class="ph ph-x text-lg"></i>
+            </button>
+        </div>
+
+        <!-- History Toolbar -->
+        <div class="flex flex-wrap items-center justify-between gap-3 py-3.5 border-b flex-shrink-0" style="border-color: var(--border-default);">
+            <div class="flex flex-wrap items-center gap-3">
+                <div class="segmented-control">
+                    <button type="button" id="btnCamHistTimeline" onclick="setCamHistoryViewMode('timeline')" class="segmented-btn active">Theo lần quét</button>
+                    <button type="button" id="btnCamHistLostTable" onclick="setCamHistoryViewMode('lost_table')" class="segmented-btn">
+                        Bảng camera mất (<span id="camHistLostBadge" class="font-mono">0</span>)
+                    </button>
+                </div>
+                <select id="camHistNvrFilter" onchange="loadCameraHistoryData()" class="form-input input-sm w-44">
+                    <option value="">Tất cả đầu ghi</option>
+                </select>
+                <label class="inline-flex items-center gap-2 text-sm ink-primary cursor-pointer select-none">
+                    <input type="checkbox" id="camHistOnlyIssues" onchange="loadCameraHistoryData()" class="w-4 h-4 rounded accent-red-600">
+                    <span>Chỉ hiện lần có mất camera</span>
+                </label>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <button type="button" onclick="loadCameraHistoryData()" class="btn btn-secondary btn-sm">
+                    <i class="ph ph-arrows-clockwise text-base"></i><span>Làm mới</span>
+                </button>
+                <button type="button" onclick="exportCameraHistoryCsv()" class="btn btn-primary btn-sm">
+                    <i class="ph ph-download-simple text-base"></i><span>Xuất CSV</span>
+                </button>
+                <button type="button" id="btnClearCamHistory" onclick="clearAllCameraHistory()" class="btn btn-danger btn-sm hidden">
+                    <i class="ph ph-trash text-base"></i><span>Xóa tất cả</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Body -->
+        <div id="camHistTimelineList" class="flex-1 overflow-y-auto py-4 space-y-3 pr-1">
+            <div class="py-12 text-center ink-muted text-sm">Đang tải lịch sử quét...</div>
+        </div>
+
+        <div id="camHistLostTableWrap" class="hidden flex-1 overflow-y-auto py-3">
+            <table class="enterprise-table">
+                <thead>
+                    <tr>
+                        <th style="width: 60px;">STT</th>
+                        <th style="width: 155px;">Đầu ghi NVR</th>
+                        <th style="width: 85px;">Kênh</th>
+                        <th>Tên Camera</th>
+                        <th style="width: 150px;">IP Camera</th>
+                        <th style="width: 175px;">Thời gian ghi nhận</th>
+                    </tr>
+                </thead>
+                <tbody id="camHistLostTableBody"></tbody>
+            </table>
+        </div>
+    </div>
+</div>

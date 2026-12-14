@@ -1,0 +1,136 @@
+<!-- ======================================================================= -->
+<!-- VIEW: ENTERPRISE SPLIT-SCREEN AUTHENTICATION PORTAL                     -->
+<!-- ======================================================================= -->
+<div id="authView" class="hidden" style="display: none;">
+    <div class="auth-shell">
+        <!-- Left Panel: Clear Enterprise Product Summary -->
+        <section class="auth-hero">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-md flex items-center justify-center" style="background-color: var(--brand-primary); color: #ffffff;">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="4" width="18" height="16" rx="2.5"></rect>
+                            <circle cx="12" cy="12" r="3.5"></circle>
+                            <circle cx="17.5" cy="7.5" r="1" fill="currentColor" stroke="none"></circle>
+                        </svg>
+                    </div>
+                    <div>
+                        <div class="font-display text-base font-bold ink-primary tracking-tight">NVR Operations Suite</div>
+                        <div class="text-xs ink-muted">Hệ thống quản trị đầu ghi &amp; camera tập trung</div>
+                    </div>
+                </div>
+                <span class="badge badge-online">
+                    <span class="status-dot online"></span>
+                    <span>Sẵn sàng vận hành</span>
+                </span>
+            </div>
+
+            <div class="my-auto py-10 max-w-xl space-y-6">
+                <h1 class="font-display text-3xl xl:text-4xl font-bold ink-primary leading-tight tracking-tight">
+                    Giám sát tập trung toàn bộ hệ thống <span class="ink-brand">Đầu ghi NVR &amp; Camera</span> theo thời gian thực.
+                </h1>
+                <p class="text-[15px] ink-secondary leading-relaxed max-w-lg">
+                    Theo dõi dung lượng ổ cứng, tốc độ ghi theo giờ, cảnh báo mất tín hiệu tức thời và tự động hóa kiểm tra ca trực 07:00 / 14:00 trên một giao diện vận hành thống nhất.
+                </p>
+
+                <div class="auth-spec-grid">
+                    <div class="auth-spec-cell">
+                        <div class="text-caption font-medium mb-1">Giám sát Camera</div>
+                        <div class="text-[15px] font-semibold ink-primary flex items-center gap-2">
+                            <i class="ph ph-video-camera ink-brand text-lg"></i>
+                            <span>Web RPC2 + HTTP CGI</span>
+                        </div>
+                        <div class="text-caption mt-1">Quét song song 200+ kênh trong vài giây</div>
+                    </div>
+                    <div class="auth-spec-cell">
+                        <div class="text-caption font-medium mb-1">Bảo vệ Lưu trữ</div>
+                        <div class="text-[15px] font-semibold ink-primary flex items-center gap-2">
+                            <i class="ph ph-hard-drive ink-online text-lg"></i>
+                            <span>HDD Watchdog 24/7</span>
+                        </div>
+                        <div class="text-caption mt-1">Cảnh báo sớm treo ghi &amp; mất ổ cứng</div>
+                    </div>
+                    <div class="auth-spec-cell">
+                        <div class="text-caption font-medium mb-1">Sổ Kiểm Tra Ca Trực</div>
+                        <div class="text-[15px] font-semibold ink-primary flex items-center gap-2">
+                            <i class="ph ph-clock-clockwise ink-brand text-lg"></i>
+                            <span>Ca 07:00 &amp; 14:00</span>
+                        </div>
+                        <div class="text-caption mt-1">Dự báo GB/giờ &amp; tự chạy bù ca trễ</div>
+                    </div>
+                    <div class="auth-spec-cell">
+                        <div class="text-caption font-medium mb-1">Cảnh báo Tức thời</div>
+                        <div class="text-[15px] font-semibold ink-primary flex items-center gap-2">
+                            <i class="ph ph-paper-plane-tilt ink-online text-lg"></i>
+                            <span>Telegram + Realtime</span>
+                        </div>
+                        <div class="text-caption mt-1">Gửi sự cố trực tiếp về nhóm IT vận hành</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-between text-xs ink-muted pt-4 section-divider">
+                <span>Phiên đăng nhập mã hóa JWT</span>
+                <span>Phân quyền 4 cấp RBAC</span>
+            </div>
+        </section>
+
+        <!-- Right Panel: Clean Sign-In Form -->
+        <section class="auth-panel">
+            <div class="auth-card space-y-6">
+                <!-- Mobile Brand Mark -->
+                <div class="lg:hidden flex items-center gap-3 pb-2">
+                    <div class="w-10 h-10 rounded-md flex items-center justify-center" style="background-color: var(--brand-primary); color: #ffffff;">
+                        <i class="ph ph-video-camera text-xl"></i>
+                    </div>
+                    <div>
+                        <div class="font-display text-base font-bold ink-primary">NVR Operations Suite</div>
+                        <div class="text-xs ink-muted">Quản trị Camera &amp; Lưu trữ</div>
+                    </div>
+                </div>
+
+                <div>
+                    <h2 class="font-display text-2xl font-bold ink-primary tracking-tight">Đăng nhập hệ thống</h2>
+                    <p class="text-sm ink-secondary mt-1.5">Nhập tài khoản nội bộ được cấp để truy cập bảng điều khiển quản trị.</p>
+                </div>
+
+                <!-- Error Banner -->
+                <div id="loginErrorBanner" class="hidden p-3.5 rounded-md status-box-error text-sm font-medium"></div>
+
+                <!-- Login Form -->
+                <form id="formLogin" class="space-y-4">
+                    <div>
+                        <label class="form-label" for="loginUsername">Tên đăng nhập <span class="form-required">*</span></label>
+                        <div class="relative">
+                            <input type="text" id="loginUsername" class="form-input pl-10" placeholder="Nhập tên đăng nhập" required autocomplete="username">
+                            <i class="ph ph-user absolute left-3 top-3 ink-muted text-base"></i>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="form-label" for="loginPassword">Mật khẩu <span class="form-required">*</span></label>
+                        <div class="relative">
+                            <input type="password" id="loginPassword" class="form-input pl-10 pr-11" placeholder="Nhập mật khẩu" required autocomplete="current-password">
+                            <i class="ph ph-lock-simple absolute left-3 top-3 ink-muted text-base"></i>
+                            <button type="button" onclick="togglePasswordVisibility()" class="absolute right-2.5 top-2 p-1.5 ink-muted hover:ink-primary transition" title="Ẩn/Hiện mật khẩu">
+                                <i id="passwordToggleIcon" class="ph ph-eye text-lg"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="pt-2">
+                        <button type="submit" id="loginSubmitBtn" class="btn btn-primary w-full py-2.5 text-[15px]">
+                            <span>Đăng nhập</span>
+                            <i class="ph-bold ph-arrow-right text-base"></i>
+                        </button>
+                    </div>
+                </form>
+
+                <div class="pt-5 section-divider flex items-center justify-between text-xs ink-muted">
+                    <span class="flex items-center gap-1.5"><i class="ph ph-lock-key ink-brand text-sm"></i>Bảo mật phiên JWT</span>
+                    <span class="font-mono">Enterprise v2.0</span>
+                </div>
+            </div>
+        </section>
+    </div>
+</div>

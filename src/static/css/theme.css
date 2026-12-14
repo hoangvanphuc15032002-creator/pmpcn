@@ -1,0 +1,624 @@
+/* =============================================================================
+   ENTERPRISE NVR OPERATIONS — Design System Tokens & Visual Foundation
+   Light-First Neutral Enterprise Canvas (#F8FAFC / #FFFFFF) + Clean Dark Mode
+   Inspired by Linear, Stripe, Vercel & SAP Fiori principles (zero AI templates)
+   ============================================================================= */
+
+:root {
+    /* 1. Surfaces & Neutrals (Light-First Enterprise Canvas) */
+    --bg-canvas: #f8fafc;
+    --bg-primary: #f8fafc;
+    --bg-surface: #ffffff;
+    --bg-subtle: #f1f5f9;
+    --bg-elevated: #ffffff;
+    --bg-card: #ffffff;
+    --bg-card-hover: #f8fafc;
+    --bg-recessed: #f1f5f9;
+    --bg-sidebar: #ffffff;
+    --bg-header: rgba(255, 255, 255, 0.94);
+
+    /* 2. Borders & Hairline Dividers */
+    --border-subtle: #e2e8f0;
+    --border-default: #e2e8f0;
+    --border-medium: #cbd5e1;
+    --border-strong: #94a3b8;
+
+    /* 3. High-Contrast Ink Hierarchy */
+    --text-primary: #0f172a;
+    --text-secondary: #475569;
+    --text-muted: #64748b;
+    --text-inverse: #ffffff;
+
+    /* 4. Consistent Brand Accent — Enterprise Blue */
+    --brand-primary: #2563eb;
+    --brand-primary-hover: #1d4ed8;
+    --brand-primary-soft: #eff6ff;
+    --brand-primary-border: #bfdbfe;
+    --brand-primary-ink: #1d4ed8;
+
+    /* Legacy variable aliases for backward safety */
+    --accent-signal: #2563eb;
+    --accent-signal-soft: #eff6ff;
+    --accent-signal-border: #bfdbfe;
+    --accent-cta-bg: #2563eb;
+    --accent-cta-hover: #1d4ed8;
+    --accent-cta-text: #ffffff;
+    --border-accent: #2563eb;
+
+    /* 5. Semantic Status Palette (Purposeful, High Contrast) */
+    --status-online: #16a34a;
+    --status-online-ink: #15803d;
+    --status-online-bg: #dcfce7;
+    --status-online-border: #bbf7d0;
+
+    --status-info: #2563eb;
+    --status-info-ink: #1d4ed8;
+    --status-info-bg: #dbeafe;
+    --status-info-border: #bfdbfe;
+
+    --status-warning: #d97706;
+    --status-warning-ink: #b45309;
+    --status-warning-bg: #fef3c7;
+    --status-warning-border: #fde68a;
+
+    --status-error: #dc2626;
+    --status-error-ink: #b91c1c;
+    --status-error-bg: #fee2e2;
+    --status-error-border: #fecaca;
+
+    --status-neutral-ink: #475569;
+    --status-neutral-bg: #f1f5f9;
+    --status-neutral-border: #e2e8f0;
+
+    /* 6. Typography — Vietnamese-Optimized Enterprise Stack */
+    --font-display: 'Be Vietnam Pro', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-sans: 'Inter', 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
+
+    /* 7. Geometry, Elevation & Motion (Restrained, Purposeful) */
+    --radius-sm: 6px;
+    --radius-md: 8px;
+    --radius-lg: 10px;
+    --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+    --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+    --shadow-modal: 0 20px 44px -12px rgba(15, 23, 42, 0.18), 0 4px 12px -2px rgba(15, 23, 42, 0.08);
+    --ease-precision: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* =============================================================================
+   DARK OPERATIONS THEME (Clean CSS Variable Override for Control Rooms / Night)
+   ============================================================================= */
+html.dark {
+    color-scheme: dark;
+
+    --bg-canvas: #0b1120;
+    --bg-primary: #0b1120;
+    --bg-surface: #111827;
+    --bg-subtle: #182235;
+    --bg-elevated: #1e293b;
+    --bg-card: #111827;
+    --bg-card-hover: #1a2438;
+    --bg-recessed: #090e1a;
+    --bg-sidebar: #0e1526;
+    --bg-header: rgba(14, 21, 38, 0.92);
+
+    --border-subtle: #233049;
+    --border-default: #233049;
+    --border-medium: #334361;
+    --border-strong: #4b5f82;
+
+    --text-primary: #f1f5f9;
+    --text-secondary: #cbd5e1;
+    --text-muted: #94a3b8;
+    --text-inverse: #0b1120;
+
+    --brand-primary: #3b82f6;
+    --brand-primary-hover: #2563eb;
+    --brand-primary-soft: rgba(59, 130, 246, 0.16);
+    --brand-primary-border: rgba(59, 130, 246, 0.38);
+    --brand-primary-ink: #93c5fd;
+
+    --accent-signal: #3b82f6;
+    --accent-signal-soft: rgba(59, 130, 246, 0.16);
+    --accent-signal-border: rgba(59, 130, 246, 0.38);
+    --accent-cta-bg: #3b82f6;
+    --accent-cta-hover: #2563eb;
+    --accent-cta-text: #ffffff;
+    --border-accent: #3b82f6;
+
+    --status-online: #34d399;
+    --status-online-ink: #6ee7b7;
+    --status-online-bg: rgba(16, 185, 129, 0.14);
+    --status-online-border: rgba(52, 211, 153, 0.32);
+
+    --status-info: #60a5fa;
+    --status-info-ink: #93c5fd;
+    --status-info-bg: rgba(59, 130, 246, 0.15);
+    --status-info-border: rgba(96, 165, 250, 0.35);
+
+    --status-warning: #fbbf24;
+    --status-warning-ink: #fde68a;
+    --status-warning-bg: rgba(245, 158, 11, 0.14);
+    --status-warning-border: rgba(251, 191, 36, 0.35);
+
+    --status-error: #fb7185;
+    --status-error-ink: #fda4af;
+    --status-error-bg: rgba(244, 63, 94, 0.16);
+    --status-error-border: rgba(251, 113, 133, 0.38);
+
+    --status-neutral-ink: #cbd5e1;
+    --status-neutral-bg: rgba(148, 163, 184, 0.12);
+    --status-neutral-border: rgba(148, 163, 184, 0.24);
+
+    --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.32);
+    --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.4);
+    --shadow-modal: 0 24px 56px -12px rgba(0, 0, 0, 0.72);
+}
+
+html.dark ::selection {
+    background-color: rgba(59, 130, 246, 0.35);
+    color: #f8fafc;
+}
+
+/* =============================================================================
+   BASE TYPOGRAPHY & ENTERPRISE TYPE SCALE
+   ============================================================================= */
+html {
+    font-size: 16px;
+}
+
+body {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-size: 0.9375rem; /* 15px readable base */
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
+}
+
+h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+    color: var(--text-primary);
+}
+
+.font-mono, code, .tabular-nums {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Unified Enterprise Type Hierarchy */
+.page-title {
+    font-family: var(--font-display);
+    font-size: clamp(1.625rem, 2vw, 1.875rem); /* 26–30px */
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.2;
+    color: var(--text-primary);
+}
+
+.page-subtitle {
+    font-size: 0.9375rem; /* 15px */
+    color: var(--text-secondary);
+    line-height: 1.45;
+    margin-top: 0.25rem;
+}
+
+.section-title {
+    font-family: var(--font-display);
+    font-size: 1.25rem; /* 20px */
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    line-height: 1.3;
+    color: var(--text-primary);
+}
+
+.section-subtitle {
+    font-size: 0.875rem; /* 14px */
+    color: var(--text-secondary);
+    line-height: 1.45;
+    margin-top: 0.2rem;
+}
+
+.component-title {
+    font-family: var(--font-display);
+    font-size: 1.0625rem; /* 17px */
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    line-height: 1.35;
+    color: var(--text-primary);
+}
+
+.text-body {
+    font-size: 0.9375rem; /* 15px */
+    color: var(--text-primary);
+}
+
+.text-caption {
+    font-size: 0.8125rem; /* 13px */
+    color: var(--text-muted);
+    line-height: 1.4;
+}
+
+.kpi-value,
+.telemetry-value {
+    font-family: var(--font-display);
+    font-size: clamp(1.75rem, 2.3vw, 2.125rem); /* 28–34px */
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+    color: var(--text-primary);
+}
+
+.kpi-label,
+.telemetry-label {
+    font-family: var(--font-sans);
+    font-size: 0.8125rem; /* 13px readable label */
+    font-weight: 600;
+    color: var(--text-secondary);
+    line-height: 1.3;
+}
+
+/* Restrained Section Divider */
+.section-divider {
+    border-top: 1px solid var(--border-default);
+}
+
+/* =============================================================================
+   STRUCTURAL SURFACES & UNIFIED METRIC STRIP (Minimalist, Zero Heavy Shadows)
+   ============================================================================= */
+.surface-panel,
+.glass-panel,
+.glass-card,
+.telemetry-panel {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-xs);
+    transition: border-color 0.16s var(--ease-precision), background-color 0.16s var(--ease-precision);
+}
+
+.surface-subtle {
+    background-color: var(--bg-subtle);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-sm);
+}
+
+.surface-header {
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid var(--border-default);
+    background-color: var(--bg-surface);
+}
+
+/* Unified Segmented Metric Strip (No repetitive floating KPI cards) */
+.telemetry-strip {
+    display: grid;
+    background-color: var(--border-default);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-md);
+    gap: 1px;
+    overflow: hidden;
+    box-shadow: var(--shadow-xs);
+}
+
+.telemetry-cell {
+    background-color: var(--bg-surface);
+    padding: 1.25rem 1.375rem;
+    position: relative;
+    transition: background-color 0.15s var(--ease-precision);
+}
+
+.telemetry-cell.is-interactive,
+.telemetry-cell.cursor-pointer {
+    cursor: pointer;
+}
+
+.telemetry-cell.is-interactive:hover,
+.telemetry-cell.cursor-pointer:hover {
+    background-color: var(--bg-subtle);
+}
+
+/* Status Dots — Crisp Operational Indicators */
+.status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+    position: relative;
+    flex-shrink: 0;
+}
+
+.status-dot.online {
+    background-color: var(--status-online);
+}
+
+.status-dot.offline {
+    background-color: var(--status-error);
+    box-shadow: 0 0 0 3px var(--status-error-bg);
+    animation: ledPulseRed 1.8s infinite;
+}
+
+.status-dot.warning {
+    background-color: var(--status-warning);
+}
+
+@keyframes ledPulseRed {
+    0%, 100% { box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.25); }
+    50% { box-shadow: 0 0 0 6px rgba(220, 38, 38, 0); }
+}
+
+/* Phosphor Icon Alignment */
+.ph, .ph-bold, .ph-fill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    vertical-align: middle;
+}
+
+/* Scrollbars */
+::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+    background: var(--border-medium);
+    border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: var(--border-strong);
+}
+
+/* Semantic Color Helpers (Theme-Aware across Light & Dark) */
+.ink-primary { color: var(--text-primary); }
+.ink-secondary { color: var(--text-secondary); }
+.ink-muted { color: var(--text-muted); }
+.ink-brand { color: var(--brand-primary-ink); }
+.ink-online { color: var(--status-online-ink); }
+.ink-warning { color: var(--status-warning-ink); }
+.ink-error { color: var(--status-error-ink); }
+.ink-info { color: var(--status-info-ink); }
+
+.status-box-online {
+    background-color: var(--status-online-bg);
+    border: 1px solid var(--status-online-border);
+    color: var(--status-online-ink);
+}
+
+.status-box-warning {
+    background-color: var(--status-warning-bg);
+    border: 1px solid var(--status-warning-border);
+    color: var(--status-warning-ink);
+}
+
+.status-box-error {
+    background-color: var(--status-error-bg);
+    border: 1px solid var(--status-error-border);
+    color: var(--status-error-ink);
+}
+
+.status-box-info {
+    background-color: var(--status-info-bg);
+    border: 1px solid var(--status-info-border);
+    color: var(--status-info-ink);
+}
+
+.status-box-neutral {
+    background-color: var(--status-neutral-bg);
+    border: 1px solid var(--status-neutral-border);
+    color: var(--status-neutral-ink);
+}
+
+/* =============================================================================
+   SAFE COMPATIBILITY LAYER FOR REMAINING LEGACY UTILITY CLASSES IN LIGHT MODE
+   Ensures zero unreadable text in dynamic modals / JS fragments
+   ============================================================================= */
+html:not(.dark) .text-white { color: var(--text-primary); }
+html:not(.dark) .text-slate-100 { color: #0f172a; }
+html:not(.dark) .text-slate-200 { color: #1e293b; }
+html:not(.dark) .text-slate-300 { color: #334155; }
+html:not(.dark) .text-slate-400 { color: #475569; }
+html:not(.dark) .text-slate-500 { color: #64748b; }
+
+html:not(.dark) .text-emerald-300,
+html:not(.dark) .text-emerald-400 { color: #15803d; }
+html:not(.dark) .text-rose-200,
+html:not(.dark) .text-rose-300,
+html:not(.dark) .text-rose-400 { color: #b91c1c; }
+html:not(.dark) .text-amber-300,
+html:not(.dark) .text-amber-400 { color: #b45309; }
+html:not(.dark) .text-sky-300,
+html:not(.dark) .text-sky-400 { color: #1d4ed8; }
+
+html:not(.dark) .bg-slate-900,
+html:not(.dark) .bg-slate-900\/25,
+html:not(.dark) .bg-slate-900\/30,
+html:not(.dark) .bg-slate-900\/35,
+html:not(.dark) .bg-slate-900\/40,
+html:not(.dark) .bg-slate-900\/50,
+html:not(.dark) .bg-slate-900\/60,
+html:not(.dark) .bg-slate-900\/70,
+html:not(.dark) .bg-slate-950\/35,
+html:not(.dark) .bg-slate-950\/40 {
+    background-color: #f1f5f9;
+}
+
+html:not(.dark) .bg-slate-800,
+html:not(.dark) .bg-slate-800\/70,
+html:not(.dark) .bg-slate-800\/80,
+html:not(.dark) .bg-slate-800\/90 {
+    background-color: #e2e8f0;
+}
+
+html:not(.dark) .border-slate-800,
+html:not(.dark) .border-slate-800\/60,
+html:not(.dark) .border-slate-800\/70,
+html:not(.dark) .border-slate-800\/80,
+html:not(.dark) .border-slate-800\/90,
+html:not(.dark) .border-slate-700 {
+    border-color: #e2e8f0;
+}
+
+html:not(.dark) .bg-rose-950\/10,
+html:not(.dark) .bg-rose-950\/20,
+html:not(.dark) .bg-rose-950\/25,
+html:not(.dark) .bg-rose-950\/30 {
+    background-color: #fef2f2;
+}
+
+html:not(.dark) .bg-emerald-950\/20 {
+    background-color: #f0fdf4;
+}
+
+html:not(.dark) .bg-amber-950\/20 {
+    background-color: #fffbeb;
+}
+
+/* Preserve crisp white ink on solid buttons & dark pill badges */
+html:not(.dark) .btn-primary,
+html:not(.dark) .btn-primary *,
+html:not(.dark) .btn-signal,
+html:not(.dark) .btn-signal *,
+html:not(.dark) .btn-danger:hover,
+html:not(.dark) .btn-danger:hover *,
+html:not(.dark) .bg-blue-600,
+html:not(.dark) .bg-blue-600 *,
+html:not(.dark) .bg-sky-600,
+html:not(.dark) .bg-sky-600 *,
+html:not(.dark) .bg-rose-600,
+html:not(.dark) .bg-rose-600 * {
+    color: #ffffff !important;
+}
+
+/* =============================================================================
+   FULLSCREEN WALLBOARD MODE — Unified NVR Storage + Camera on ONE Screen
+   ============================================================================= */
+body.storage-wallboard-active .app-sidebar,
+body.storage-wallboard-active .top-header,
+body.storage-wallboard-active .mobile-bottom-nav,
+body.storage-wallboard-active #tabPane-dashboard > :not(#storageOverviewSection) {
+    display: none !important;
+}
+
+body.storage-wallboard-active .content-body {
+    padding: 0 !important;
+    max-width: none !important;
+    margin: 0 !important;
+}
+
+body.storage-wallboard-active #tabPane-dashboard {
+    animation: none !important;
+    transform: none !important;
+}
+
+body.storage-wallboard-active #modalSnapshotPreview,
+body.storage-wallboard-active #modalPollingSettings {
+    z-index: 10050 !important;
+}
+
+.storage-charts-fullscreen {
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 9999 !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
+    border: none !important;
+    background: var(--bg-canvas) !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow-y: auto !important;
+}
+
+.storage-charts-fullscreen #wallboardHeaderBar {
+    padding: 0.65rem 1.25rem !important;
+    background-color: var(--bg-surface) !important;
+    flex-shrink: 0;
+}
+
+.storage-charts-fullscreen .wallboard-subtitle {
+    display: none !important;
+}
+
+.storage-charts-fullscreen #wallboardClockBadge,
+.storage-charts-fullscreen #wallboardThemeSwitcher {
+    display: inline-flex !important;
+}
+
+.storage-charts-fullscreen #wallboardOfflineTicker {
+    padding: 0.45rem 1.25rem !important;
+    flex-shrink: 0;
+}
+
+.storage-charts-fullscreen #dashboardNvrStorageGrid {
+    flex: 1 1 auto;
+    align-content: flex-start;
+    align-content: safe center;
+    padding: 0.75rem 1.25rem;
+    gap: 0.75rem;
+}
+
+.storage-charts-fullscreen .nvr-storage-card {
+    padding: 0.7rem 0.85rem !important;
+}
+
+.storage-charts-fullscreen #dashNvrStoragePaginationBar:empty,
+.storage-charts-fullscreen #dashNvrStoragePaginationBar.wallboard-single-page {
+    display: none !important;
+}
+
+/* Balanced Centered Flex Grid for Unified NVR + Camera Cards (4 top + 3 centered bottom) */
+.nvr-storage-grid {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.875rem;
+}
+
+.nvr-storage-card {
+    width: 100%;
+    transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.nvr-storage-card:hover {
+    border-color: var(--border-medium);
+}
+
+.nvr-storage-card.nvr-card-cam-fault {
+    border-color: var(--status-error-border) !important;
+    box-shadow: inset 0 3px 0 0 var(--status-error), var(--shadow-xs);
+}
+
+@media (min-width: 640px) {
+    .nvr-storage-card {
+        width: calc(50% - 0.4375rem);
+    }
+    .storage-charts-fullscreen .nvr-storage-card {
+        width: calc(50% - 0.375rem);
+    }
+}
+
+@media (min-width: 1024px) {
+    .nvr-storage-card {
+        width: calc(25% - 0.65625rem);
+    }
+    .storage-charts-fullscreen .nvr-storage-card {
+        width: calc(25% - 0.5625rem);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+    }
+}

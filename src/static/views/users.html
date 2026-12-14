@@ -1,0 +1,53 @@
+<!-- ======================================================================= -->
+<!-- VIEW: USER ACCESS DIRECTORY (SUPER ADMIN ONLY)                          -->
+<!-- ======================================================================= -->
+
+<!-- 1. Enterprise Page Header -->
+<section class="page-header">
+    <div>
+        <h1 class="page-title">Quản Trị Người Dùng</h1>
+        <p class="page-subtitle">Quản lý danh sách tài khoản truy cập hệ thống và phân quyền vai trò (SUPER_ADMIN, ADMIN, MANAGER, USER).</p>
+    </div>
+
+    <div class="flex items-center gap-2">
+        <button type="button" onclick="openUserModal()" class="btn btn-primary">
+            <i class="ph ph-user-plus text-base"></i>
+            <span>Tạo tài khoản mới</span>
+        </button>
+    </div>
+</section>
+
+<!-- 2. User Directory Table -->
+<section class="surface-panel overflow-hidden">
+    <div class="surface-header flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <h2 class="component-title">Danh sách tài khoản hệ thống</h2>
+        <div class="relative w-full sm:w-72">
+            <input type="text" id="userSearchInput" oninput="filterUsersList()" placeholder="Tìm theo tên đăng nhập hoặc email..." class="form-input input-sm pl-9">
+            <i class="ph ph-magnifying-glass absolute left-3 top-2.5 ink-muted text-base"></i>
+        </div>
+    </div>
+
+    <div class="overflow-x-auto">
+        <table class="enterprise-table">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Tên đăng nhập</th>
+                    <th>Email</th>
+                    <th>Vai trò (Role)</th>
+                    <th>Trạng thái</th>
+                    <th>Ngày tạo</th>
+                    <th class="text-right">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody id="usersTableBody">
+                <tr>
+                    <td colspan="7" class="table-state-cell">
+                        <i class="ph ph-spinner-gap animate-spin ink-brand text-lg mr-2"></i>Đang tải danh sách người dùng...
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+    <div id="usersPaginationBar"></div>
+</section>

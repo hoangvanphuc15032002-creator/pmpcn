@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NVR SOC CENTER — Quản Trị &amp; Giám Sát Hệ Thống Camera Doanh Nghiệp</title>
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        display: ['"Be Vietnam Pro"', '"Inter"', 'sans-serif'],
+                        sans: ['"Inter"', '"Be Vietnam Pro"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            200: '#bfdbfe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Unified Vector Icon System: Phosphor Icons -->
+    <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
+    <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/bold/style.css">
+    <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
+
+    <!-- Vietnamese-Optimized Enterprise Typography: Be Vietnam Pro + Inter + JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Chart.js & SweetAlert2 -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <!-- Enterprise Design System Stylesheets -->
+    <link rel="stylesheet" href="/static/css/theme.css?v=22">
+    <link rel="stylesheet" href="/static/css/layout.css?v=21">
+    <link rel="stylesheet" href="/static/css/components.css?v=21">
+    <link rel="stylesheet" href="/static/css/dahua.css?v=25">
+</head>
+
+<body class="min-h-screen antialiased selection:bg-blue-100 selection:text-blue-900">
+
+    <!-- Mount Point: Authentication Portal -->
+    <div id="authViewMount"></div>
+
+    <!-- Master Application Shell -->
+    <div id="appView" class="hidden" style="display: none;">
+        <!-- Mobile Drawer Backdrop -->
+        <div id="mobileSidebarBackdrop" class="mobile-sidebar-backdrop" onclick="closeMobileSidebar()"></div>
+
+        <!-- Mount Point: Left Navigation Sidebar -->
+        <div id="sidebarMount"></div>
+
+        <!-- Main Workspace -->
+        <div class="app-main">
+            <!-- Mount Point: Slim Context Topbar -->
+            <div id="topbarMount"></div>
+
+            <!-- Mount Point: Tab Page Panes -->
+            <main class="content-body" id="mainContentBody">
+                <div id="tabPane-dashboard" class="tab-content active space-y-6"></div>
+                <div id="tabPane-nvrs" class="tab-content space-y-6"></div>
+                <div id="tabPane-cameras" class="tab-content space-y-6"></div>
+                <div id="tabPane-shifts" class="tab-content space-y-6"></div>
+                <div id="tabPane-logs" class="tab-content space-y-6"></div>
+                <div id="tabPane-settings" class="tab-content space-y-6"></div>
+                <div id="tabPane-users" class="tab-content space-y-6"></div>
+            </main>
+
+            <!-- Mobile Bottom Navigation -->
+            <nav id="mobileBottomNav" class="mobile-bottom-nav" aria-label="Điều hướng nhanh">
+                <button type="button" onclick="switchTab('dashboard')" data-mobile-tab="dashboard" class="mobile-dock-btn">
+                    <i class="ph ph-squares-four"></i>
+                    <span>Tổng quan</span>
+                </button>
+                <button type="button" onclick="switchTab('cameras')" data-mobile-tab="cameras" class="mobile-dock-btn relative">
+                    <i class="ph ph-video-camera"></i>
+                    <span>Camera</span>
+                    <span id="mobileOfflineCamDot" class="hidden absolute top-1.5 right-4 w-2 h-2 rounded-full bg-red-600"></span>
+                </button>
+                <button type="button" onclick="switchTab('nvrs')" data-mobile-tab="nvrs" class="mobile-dock-btn">
+                    <i class="ph ph-hard-drives"></i>
+                    <span>Đầu ghi</span>
+                </button>
+                <button type="button" onclick="switchTab('shifts')" data-mobile-tab="shifts" class="mobile-dock-btn">
+                    <i class="ph ph-clock-clockwise"></i>
+                    <span>Ca trực</span>
+                </button>
+                <button type="button" onclick="openMobileSidebar()" class="mobile-dock-btn">
+                    <i class="ph ph-list"></i>
+                    <span>Menu</span>
+                </button>
+            </nav>
+        </div>
+    </div>
+
+    <!-- Mount Point: Modal Dialogs -->
+    <div id="modalsMount"></div>
+
+    <!-- Modular JavaScript Modules in Proper Dependency Order -->
+    <script src="/static/js/config.js?v=20"></script>
+    <script src="/static/js/utils.js?v=27"></script>
+    <script src="/static/js/api.js?v=20"></script>
+    <script src="/static/js/router.js?v=26"></script>
+    <script src="/static/js/auth.js?v=22"></script>
+    <script src="/static/js/dashboard.js?v=26"></script>
+    <script src="/static/js/cameras.js?v=20"></script>
+    <script src="/static/js/camera_monitor.js?v=20"></script>
+    <script src="/static/js/nvrs.js?v=26"></script>
+    <script src="/static/js/shifts.js?v=20"></script>
+    <script src="/static/js/logs.js?v=20"></script>
+    <script src="/static/js/settings.js?v=23"></script>
+    <script src="/static/js/users.js?v=27"></script>
+    <script src="/static/js/app.js?v=22"></script>
+</body>
+
+</html>
