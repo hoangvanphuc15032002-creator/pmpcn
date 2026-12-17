@@ -7,6 +7,8 @@ from sqlalchemy import and_, func, select
 
 from src.core.database import get_async_session
 from src.models.shift_inspection import ShiftInspection, ShiftType
+from src.services.camera_monitor import scan_all_nvrs_cameras
+from src.services.google_sheets_service import GoogleSheetsService
 from src.services.nvr_poller import poll_all_nvrs_storage
 from src.services.shift_service import ShiftService
 from src.services.system_settings_service import SystemSettingsService
@@ -156,13 +158,24 @@ class ShiftScheduler:
             return count > 0
 
     async def _execute_audit(self, shift_type: ShiftType) -> None:
-        """Refresh live HDD storage from all NVRs and execute the shift audit."""
+        """Refresh live HDD storage & camera states, execute shift audit, and sync Google Sheets."""
         try:
             async with get_async_session() as db:
                 try:
                     await poll_all_nvrs_storage(db=db, send_alerts=True)
                 except Exception as poll_exc:
                     logger.warning("Pre-audit live storage refresh encountered an issue: %s", poll_exc)
+
+                try:
+                    await scan_all_nvrs_cameras(
+                        db=db,
+                        refresh_meta=False,
+                        send_alerts=True,
+                        record_history=True,
+                        is_background=True,
+                    )
+                except Exception as cam_exc:
+                    logger.warning("Pre-audit live camera scan encountered an issue: %s", cam_exc)
 
                 result = await ShiftService.perform_shift_inspection(
                     db=db,
@@ -177,6 +190,22 @@ class ShiftScheduler:
                     result["critical_count"],
                     result["telegram_sent"],
                 )
+
+                try:
+                    gsheet_res = await GoogleSheetsService.sync_shift(
+                        db=db,
+                        shift_type=shift_type,
+                        force=False,
+                    )
+                    if not gsheet_res.get("skipped"):
+                        logger.info(
+                            "Google Sheets shift sync (%s): success=%s — %s",
+                            shift_type.value,
+                            gsheet_res.get("success"),
+                            gsheet_res.get("message"),
+                        )
+                except Exception as gs_exc:
+                    logger.error("Google Sheets shift sync error for %s: %s", shift_type, gs_exc, exc_info=True)
         except Exception as exc:
             logger.error("Failed to execute scheduled shift audit for %s: %s", shift_type, exc, exc_info=True)
 

@@ -14,6 +14,7 @@ from src.api.v1.cameras import router as cameras_router
 from src.api.v1.dashboard import router as dashboard_router
 from src.api.v1.events import router as events_router
 from src.api.v1.nvrs import router as nvrs_router
+from src.api.v1.reports import router as reports_router
 from src.api.v1.settings import router as settings_router
 from src.api.v1.shifts import router as shifts_router
 from src.api.v1.users import router as users_router
@@ -123,6 +124,7 @@ app.include_router(cameras_router, prefix=settings.API_V1_STR)
 app.include_router(dashboard_router, prefix=settings.API_V1_STR)
 app.include_router(events_router, prefix=settings.API_V1_STR)
 app.include_router(shifts_router, prefix=settings.API_V1_STR)
+app.include_router(reports_router, prefix=settings.API_V1_STR)
 app.include_router(settings_router, prefix=settings.API_V1_STR)
 
 # Mount Static Assets & Web UI

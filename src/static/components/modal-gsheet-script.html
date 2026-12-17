@@ -1,0 +1,64 @@
+<!-- ======================================================================= -->
+<!-- COMPONENT: GOOGLE APPS SCRIPT VIEWER & COPY MODAL                       -->
+<!-- ======================================================================= -->
+<div id="modalGsheetScript" class="modal-backdrop hidden">
+    <div class="modal-dialog max-w-4xl w-full p-6 max-h-[92vh] flex flex-col gap-4">
+        <div class="flex items-start justify-between gap-4 pb-3 border-b" style="border-color: var(--border-default);">
+            <div>
+                <h3 class="font-display text-xl font-bold ink-primary tracking-tight flex items-center gap-2">
+                    <i class="ph ph-file-xls ink-online text-2xl"></i>
+                    <span>Mã Google Apps Script Tự Động Điền &amp; Tạo Tab Tháng Mới</span>
+                </h3>
+                <p class="text-sm ink-secondary mt-1">
+                    Mã dưới đây đã nhúng sẵn <strong>Secret Token</strong> của bạn. Copy và dán vào từng file Google Sheet (File 1: Ổ cứng · File 2: Camera mất).
+                </p>
+            </div>
+            <button type="button" onclick="closeGsheetScriptModal()" class="btn btn-ghost btn-sm px-2 flex-shrink-0" title="Đóng" aria-label="Đóng">
+                <i class="ph ph-x text-lg"></i>
+            </button>
+        </div>
+
+        <!-- Tab Switcher + Copy Action -->
+        <div class="flex flex-wrap items-center justify-between gap-2.5">
+            <div class="inline-flex items-center p-1 rounded-md surface-subtle border gap-1" style="border-color: var(--border-default);">
+                <button type="button" id="btnGsheetTabStorage" onclick="switchGsheetScriptTab('storage')" class="btn btn-primary btn-sm">
+                    <i class="ph ph-hard-drives text-base"></i>
+                    <span>File 1: Ổ Cứng (storage_sheet.gs)</span>
+                </button>
+                <button type="button" id="btnGsheetTabCamera" onclick="switchGsheetScriptTab('camera')" class="btn btn-ghost btn-sm">
+                    <i class="ph ph-video-camera text-base"></i>
+                    <span>File 2: Camera Mất (camera_sheet.gs)</span>
+                </button>
+            </div>
+
+            <button type="button" id="btnCopyGsheetScript" onclick="copyActiveGsheetScript()" class="btn btn-primary btn-sm">
+                <i class="ph ph-copy text-base"></i>
+                <span>Sao chép toàn bộ mã</span>
+            </button>
+        </div>
+
+        <!-- Concise 4-Step Deploy Reminder -->
+        <div class="p-3 rounded-md status-box-info text-[13px] leading-relaxed flex items-start gap-2.5">
+            <i class="ph ph-info text-base flex-shrink-0 mt-0.5"></i>
+            <div>
+                <strong>4 bước gắn vào Google Sheet (chỉ làm 1 lần):</strong>
+                Mở file Google Sheet &rarr; chọn <strong>Tiện ích mở rộng (Extensions) &rarr; Apps Script</strong> &rarr; xóa mã cũ, dán mã này &amp; nhấn <strong>Ctrl + S</strong> &rarr; bấm <strong>Triển khai (Deploy) &rarr; Tùy chọn triển khai mới (New deployment) &rarr; Ứng dụng web (Web app)</strong>, đặt <em>Execute as: Me</em> và <em>Who has access: <strong>Anyone (Bất kỳ ai)</strong></em> &rarr; copy link <code>.../exec</code> dán vào ô Webhook.
+            </div>
+        </div>
+
+        <!-- Code Area -->
+        <div class="flex-1 min-h-0 overflow-hidden rounded-md border flex flex-col" style="border-color: var(--border-default); background-color: var(--bg-subtle);">
+            <div class="px-3.5 py-2 border-b flex items-center justify-between text-xs font-mono ink-secondary" style="border-color: var(--border-default);">
+                <span id="gsheetScriptFilename">storage_sheet.gs</span>
+                <span id="gsheetScriptMeta">Tự tạo tab tháng mới T{tháng}.{năm} · Không ghi đè Người kiểm tra</span>
+            </div>
+            <textarea id="gsheetScriptTextarea" readonly spellcheck="false"
+                class="w-full flex-1 min-h-[340px] max-h-[48vh] p-3.5 font-mono text-xs leading-relaxed bg-transparent ink-primary focus:outline-none resize-none overflow-auto"></textarea>
+        </div>
+
+        <div class="pt-2 flex items-center justify-between gap-3">
+            <span class="text-xs ink-muted">Nếu bạn đổi <strong>Secret Token</strong> sau này, nhớ cập nhật lại dòng <code>SECRET_TOKEN</code> trong Apps Script và bấm <em>Deploy → Manage deployments → Edit → New version</em>.</span>
+            <button type="button" onclick="closeGsheetScriptModal()" class="btn btn-secondary btn-sm flex-shrink-0">Đóng</button>
+        </div>
+    </div>
+</div>

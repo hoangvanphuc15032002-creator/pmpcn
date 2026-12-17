@@ -6,11 +6,11 @@
     <section class="page-header">
         <div>
             <div class="flex flex-wrap items-center gap-3">
-                <h1 class="page-title">Cấu Hình Telegram &amp; Quét Nền</h1>
+                <h1 class="page-title">Cấu Hình Telegram, Google Sheets &amp; Quét Nền</h1>
                 <span id="teleStatusBadge" class="badge badge-offline">Chưa cấu hình</span>
             </div>
             <p class="page-subtitle">
-                Thiết lập kênh nhận báo cáo dung lượng đầu ca trực (07:00 &amp; 14:00) và cảnh báo tức thời khi ổ cứng hoặc camera phát sinh sự cố.
+                Thiết lập thông báo Telegram, tự động ghi dữ liệu ổ cứng &amp; camera mất lúc 07:00 / 14:00 lên Google Sheets và điều chỉnh chu kỳ quét nền.
             </p>
         </div>
     </section>
@@ -184,4 +184,205 @@
             </div>
         </div>
     </div>
+
+    <!-- 3. Google Sheets Automatic Shift Sync Section (7-Col Form + 5-Col Playbook) -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start pt-2">
+        <!-- Left (7 Cols): Google Sheets Webhook Configuration -->
+        <div class="lg:col-span-7 surface-panel p-6">
+            <form id="formGoogleSheetsSettings" onsubmit="handleSaveGoogleSheetsSettings(event)" class="space-y-6">
+                <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b" style="border-color: var(--border-default);">
+                    <div class="flex items-center gap-2.5">
+                        <i class="ph ph-file-xls ink-online text-2xl"></i>
+                        <div>
+                            <h2 class="component-title">Tích Hợp Google Sheets (Tự Động Ghi Ca 07h &amp; 14h)</h2>
+                            <p class="text-caption mt-0.5">Tự động điền dung lượng ổ cứng, số camera mất và tạo tab tháng mới <code id="gsheetCurrentMonthHint" class="font-mono ink-brand">T12.2026</code></p>
+                        </div>
+                    </div>
+                    <span id="gsheetStatusBadge" class="badge badge-neutral">Chưa bật</span>
+                </div>
+
+                <!-- Master Toggle -->
+                <div class="flex items-center justify-between gap-4 p-4 rounded-md surface-subtle">
+                    <div>
+                        <span class="text-[15px] font-semibold ink-primary block">Kích hoạt tự động ghi Google Sheets đầu ca (07:00 &amp; 14:00)</span>
+                        <span class="text-caption block mt-0.5">Tự chạy kèm lịch quét ca trực &amp; chạy bù khi máy vừa khởi động lại sau mất điện</span>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer flex-shrink-0">
+                        <input type="checkbox" id="gsheetCfgEnabled" class="sr-only peer">
+                        <div class="w-12 h-6 bg-slate-300 dark:bg-slate-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                    </label>
+                </div>
+
+                <!-- Last Sync Status Box -->
+                <div id="gsheetLastSyncBox" class="hidden rounded-md p-3 text-[13px] status-box-neutral flex items-start gap-2.5"></div>
+
+                <!-- Secret Token -->
+                <div class="space-y-1.5">
+                    <label class="form-label" for="gsheetCfgSecretToken">Mã bảo mật Webhook (Secret Token)</label>
+                    <div class="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                        <input type="text" id="gsheetCfgSecretToken" class="form-input font-mono text-sm flex-1" placeholder="Tự động tạo mã ngẫu nhiên..." autocomplete="off">
+                        <button type="button" onclick="copyGsheetSecret()" class="btn btn-secondary btn-sm flex-shrink-0" title="Sao chép mã bảo mật">
+                            <i class="ph ph-copy text-base"></i><span>Copy</span>
+                        </button>
+                        <button type="button" onclick="regenerateGsheetSecret()" class="btn btn-secondary btn-sm flex-shrink-0" title="Tạo mã bảo mật mới">
+                            <i class="ph ph-arrows-clockwise text-base"></i><span>Tạo mới</span>
+                        </button>
+                    </div>
+                    <p class="form-help">Mã này tự động gắn vào đoạn mã Apps Script để chặn người lạ gửi dữ liệu giả lên bảng tính.</p>
+                </div>
+
+                <!-- File 1: Storage Google Sheet -->
+                <div class="space-y-3.5 pt-3 section-divider">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <label class="inline-flex items-center gap-2 cursor-pointer">
+                            <input type="checkbox" id="gsheetCfgStorageEnabled" checked class="w-4 h-4 rounded accent-blue-600">
+                            <span class="font-display text-[15px] font-semibold ink-primary">File 1: Google Sheet Dung Lượng Ổ Cứng</span>
+                        </label>
+                        <button type="button" onclick="openGsheetScriptModal('storage')" class="text-[13px] ink-brand hover:underline font-medium inline-flex items-center gap-1">
+                            <i class="ph ph-code text-sm"></i><span>Lấy mã Apps Script File 1</span>
+                        </button>
+                    </div>
+
+                    <div class="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                        <input type="url" id="gsheetCfgStorageUrl" class="form-input font-mono text-sm flex-1" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off">
+                        <button type="button" id="btnTestGsheetStorage" onclick="testGoogleSheetsWebhook('storage')" class="btn btn-secondary btn-sm flex-shrink-0">
+                            <i class="ph ph-plugs-connected ink-brand text-base"></i><span>Kiểm tra</span>
+                        </button>
+                    </div>
+
+                    <label class="flex items-start gap-2.5 cursor-pointer text-[13px] ink-secondary">
+                        <input type="checkbox" id="gsheetCfgPerDriveMultiline" checked class="mt-0.5 w-4 h-4 rounded accent-blue-600">
+                        <span>Tách <strong>mỗi ổ đĩa vật lý 1 dòng</strong> trong ô (VD: <code>1052/5516</code> xuống dòng <code>5516/5516</code> cho đầu thu 2 ổ). Bỏ chọn để cộng gộp 1 dòng.</span>
+                    </label>
+
+                    <!-- NVR -> Sheet Column Header Mapping Table -->
+                    <div class="rounded-md border overflow-hidden" style="border-color: var(--border-default);">
+                        <div class="px-3.5 py-2 surface-subtle border-b flex items-center justify-between gap-2" style="border-color: var(--border-default);">
+                            <span class="text-xs font-semibold ink-primary">Ghép tên Đầu ghi NVR &harr; Tên cột trên Google Sheet (Dòng 3)</span>
+                            <span class="text-xs ink-muted">Để trống nếu không muốn ghi cột đó</span>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-sm">
+                                <thead>
+                                    <tr class="text-left text-xs ink-muted border-b" style="border-color: var(--border-default); background-color: var(--bg-subtle);">
+                                        <th class="py-2 px-3 font-semibold">Đầu ghi trên phần mềm</th>
+                                        <th class="py-2 px-3 font-semibold">Chế độ ổ cứng</th>
+                                        <th class="py-2 px-3 font-semibold">Tên cột trên Google Sheet</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="gsheetColumnMapBody" class="divide-y" style="border-color: var(--border-default);">
+                                    <tr>
+                                        <td colspan="3" class="py-4 px-3 text-center text-xs ink-muted">Đang tải danh sách đầu ghi...</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- File 2: Camera Outage Google Sheet -->
+                <div class="space-y-3 pt-3 section-divider">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <label class="inline-flex items-center gap-2 cursor-pointer">
+                            <input type="checkbox" id="gsheetCfgCameraEnabled" checked class="w-4 h-4 rounded accent-blue-600">
+                            <span class="font-display text-[15px] font-semibold ink-primary">File 2: Google Sheet Theo Dõi Tình Trạng Camera Hàng Ngày</span>
+                        </label>
+                        <button type="button" onclick="openGsheetScriptModal('camera')" class="text-[13px] ink-brand hover:underline font-medium inline-flex items-center gap-1">
+                            <i class="ph ph-code text-sm"></i><span>Lấy mã Apps Script File 2</span>
+                        </button>
+                    </div>
+
+                    <div class="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                        <input type="url" id="gsheetCfgCameraUrl" class="form-input font-mono text-sm flex-1" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off">
+                        <button type="button" id="btnTestGsheetCamera" onclick="testGoogleSheetsWebhook('camera')" class="btn btn-secondary btn-sm flex-shrink-0">
+                            <i class="ph ph-plugs-connected ink-brand text-base"></i><span>Kiểm tra</span>
+                        </button>
+                    </div>
+                    <p class="form-help">Tự điền tổng số <strong>CAMERA MẤT</strong> (cột E) và liệt kê chi tiết theo từng đầu ghi vào <strong>GHI CHÚ</strong> (cột F), bao gồm cả các đầu ghi chỉ giám sát Camera.</p>
+                </div>
+
+                <!-- Action Footer -->
+                <div class="pt-4 section-divider flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="submit" id="btnSaveGsheetSettings" class="btn btn-primary">
+                            <i class="ph ph-floppy-disk text-base"></i>
+                            <span>Lưu cấu hình Google Sheets</span>
+                        </button>
+                        <button type="button" onclick="openGsheetScriptModal('storage')" class="btn btn-secondary btn-sm">
+                            <i class="ph ph-code text-base ink-brand"></i>
+                            <span>Xem mã Apps Script</span>
+                        </button>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <select id="gsheetSyncShiftSelect" class="form-input input-sm w-auto text-[13px]" title="Chọn ca để ghi thử ngay">
+                            <option value="">Tự nhận ca hiện tại</option>
+                            <option value="MORNING">Ca Sáng (7h)</option>
+                            <option value="AFTERNOON">Ca Chiều (14h)</option>
+                        </select>
+                        <button type="button" id="btnSyncGsheetNow" onclick="syncGoogleSheetsNow()" class="btn btn-secondary btn-sm" title="Quét số liệu trực tiếp và ghi lên Google Sheet ngay lập tức">
+                            <i class="ph ph-cloud-arrow-up ink-online text-base"></i>
+                            <span>Ghi Sheet ngay</span>
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+
+        <!-- Right (5 Cols): Google Sheets Setup Playbook -->
+        <div class="lg:col-span-5 surface-panel p-6 space-y-5">
+            <div class="pb-3 border-b" style="border-color: var(--border-default);">
+                <h2 class="component-title">Hướng dẫn gắn 2 file Google Sheet</h2>
+                <p class="text-caption mt-1">Không cần tạo Google Cloud hay cài thêm thư viện — cài 1 lần dùng quanh năm.</p>
+            </div>
+
+            <div class="space-y-4 text-sm ink-secondary">
+                <div class="space-y-1.5">
+                    <div class="flex items-center gap-2">
+                        <span class="badge badge-info font-mono">Bước 1</span>
+                        <strong class="ink-primary text-[15px]">Copy mã Apps Script có sẵn</strong>
+                    </div>
+                    <p class="leading-relaxed">
+                        Nhấn nút <strong>"Xem mã Apps Script"</strong> bên trái để lấy mã riêng cho <strong>File 1 (Ổ cứng)</strong> và <strong>File 2 (Camera mất)</strong>.
+                    </p>
+                </div>
+
+                <div class="pt-3 section-divider space-y-1.5">
+                    <div class="flex items-center gap-2">
+                        <span class="badge badge-info font-mono">Bước 2</span>
+                        <strong class="ink-primary text-[15px]">Dán vào từng file Google Sheet</strong>
+                    </div>
+                    <ol class="list-decimal list-inside space-y-1.5 pl-1 leading-relaxed">
+                        <li>Mở file Google Sheet của bạn &rarr; menu <strong class="ink-primary">Tiện ích mở rộng (Extensions) &rarr; Apps Script</strong>.</li>
+                        <li>Xóa đoạn mã mẫu mặc định, dán toàn bộ mã vừa copy rồi nhấn <strong class="ink-primary">Ctrl + S</strong>.</li>
+                    </ol>
+                </div>
+
+                <div class="pt-3 section-divider space-y-1.5">
+                    <div class="flex items-center gap-2">
+                        <span class="badge badge-info font-mono">Bước 3</span>
+                        <strong class="ink-primary text-[15px]">Triển khai (Deploy) lấy đường link</strong>
+                    </div>
+                    <ol class="list-decimal list-inside space-y-1.5 pl-1 leading-relaxed">
+                        <li>Bấm <strong class="ink-primary">Triển khai (Deploy) &rarr; Tùy chọn triển khai mới</strong>.</li>
+                        <li>Chọn loại: <strong class="ink-primary">Ứng dụng web (Web app)</strong>.</li>
+                        <li>Thực thi dưới dạng: <strong class="ink-primary">Tôi (Me)</strong> · Quyền truy cập: <strong class="ink-primary">Bất kỳ ai (Anyone)</strong>.</li>
+                        <li>Bấm <strong class="ink-primary">Deploy</strong>, cấp quyền tài khoản Google rồi copy URL dạng <code class="ink-brand font-semibold">https://script.google.com/macros/s/.../exec</code> dán vào ô bên trái.</li>
+                    </ol>
+                </div>
+
+                <div class="p-3.5 rounded-md status-box-online text-[13px] space-y-1.5 leading-relaxed">
+                    <div class="font-semibold flex items-center gap-2">
+                        <i class="ph ph-sparkle text-base"></i>
+                        <span>Cơ chế bảo vệ dữ liệu &amp; tự tạo bảng tháng mới</span>
+                    </div>
+                    <ul class="list-disc list-inside space-y-1 pl-0.5">
+                        <li>Đầu tháng mới tự nhân bản tab tháng cũ tạo <strong>T1.2027, T2.2027...</strong> đủ 28–31 ngày, giữ nguyên màu xanh &amp; cột đầu thu.</li>
+                        <li>Cột <strong>NGƯỜI KIỂM TRA</strong> luôn để trống cho trực ban tự điền (không bao giờ ghi đè tên đã nhập).</li>
+                        <li>Cột <strong>GHI CHÚ</strong> camera không ghi đè các ghi chú tay (như <em>"(đã lên)"</em>) mà nhân viên đã cập nhật.</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </section>
 </div>

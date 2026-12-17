@@ -1,0 +1,183 @@
+<!-- ======================================================================= -->
+<!-- COMPONENT: ENTERPRISE REPORT EXPORT MODAL (STORAGE & CAMERA INCIDENTS)  -->
+<!-- ======================================================================= -->
+<div id="modalReportExport" class="modal-backdrop hidden">
+    <div class="modal-dialog max-w-3xl w-full p-6 max-h-[92vh] overflow-y-auto space-y-5">
+        <!-- Header -->
+        <div class="flex items-start justify-between gap-4 pb-4 border-b" style="border-color: var(--border-default);">
+            <div>
+                <h3 class="font-display text-xl font-bold ink-primary tracking-tight flex items-center gap-2">
+                    <i class="ph ph-file-xls ink-online text-2xl"></i>
+                    <span>Xuất Báo Cáo Excel (.xlsx)</span>
+                </h3>
+                <p class="text-sm ink-secondary mt-1">
+                    Chọn báo cáo <strong>theo tháng</strong> hoặc <strong>khoảng thời gian tùy chọn</strong>, tải xuống file tách riêng cho <strong>Dung lượng Ổ ghi</strong> và <strong>Sự cố Camera</strong>.
+                </p>
+            </div>
+            <button type="button" onclick="closeReportExportModal()" class="btn btn-ghost btn-sm px-2 flex-shrink-0" title="Đóng" aria-label="Đóng">
+                <i class="ph ph-x text-lg"></i>
+            </button>
+        </div>
+
+        <!-- Step 1: Period & NVR Filter -->
+        <div class="surface-subtle rounded-md p-4 border space-y-4" style="border-color: var(--border-default);">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <span class="text-sm font-semibold ink-primary flex items-center gap-2">
+                    <i class="ph ph-calendar-blank ink-brand text-base"></i>
+                    <span>1. Chọn kỳ báo cáo &amp; đầu ghi</span>
+                </span>
+
+                <!-- Segmented Mode Selector -->
+                <div class="inline-flex items-center p-1 rounded-md border gap-1" style="border-color: var(--border-default); background-color: var(--bg-surface);">
+                    <button type="button" id="btnReportModeMonth" onclick="setReportExportMode('month')" class="btn btn-primary btn-sm py-1 min-h-[30px]">
+                        <i class="ph ph-calendar text-sm"></i>
+                        <span>Theo tháng</span>
+                    </button>
+                    <button type="button" id="btnReportModeRange" onclick="setReportExportMode('range')" class="btn btn-ghost btn-sm py-1 min-h-[30px]">
+                        <i class="ph ph-calendar-dots text-sm"></i>
+                        <span>Từ ngày &rarr; Đến ngày</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Month Mode Inputs -->
+            <div id="reportMonthInputs" class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                <div>
+                    <label class="form-label" for="reportMonthSelect">Tháng</label>
+                    <select id="reportMonthSelect" onchange="refreshReportPreview()" class="form-input"></select>
+                </div>
+                <div>
+                    <label class="form-label" for="reportYearSelect">Năm</label>
+                    <select id="reportYearSelect" onchange="refreshReportPreview()" class="form-input font-mono"></select>
+                </div>
+                <div>
+                    <label class="form-label" for="reportNvrSelect">Đầu ghi NVR</label>
+                    <select id="reportNvrSelect" onchange="refreshReportPreview()" class="form-input">
+                        <option value="">Tất cả đầu ghi</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Custom Date Range Inputs -->
+            <div id="reportRangeInputs" class="hidden space-y-3">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                    <div>
+                        <label class="form-label" for="reportStartDate">Từ ngày <span class="form-required">*</span></label>
+                        <input type="date" id="reportStartDate" onchange="refreshReportPreview()" class="form-input font-mono">
+                    </div>
+                    <div>
+                        <label class="form-label" for="reportEndDate">Đến ngày <span class="form-required">*</span></label>
+                        <input type="date" id="reportEndDate" onchange="refreshReportPreview()" class="form-input font-mono">
+                    </div>
+                    <div>
+                        <label class="form-label" for="reportNvrSelectRange">Đầu ghi NVR</label>
+                        <select id="reportNvrSelectRange" onchange="syncReportNvrSelect(this.value)" class="form-input">
+                            <option value="">Tất cả đầu ghi</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Quick Range Presets -->
+                <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                    <span class="ink-muted mr-1">Chọn nhanh:</span>
+                    <button type="button" onclick="applyReportRangePreset('today')" class="btn btn-secondary btn-sm py-0.5 min-h-[26px] text-xs">Hôm nay</button>
+                    <button type="button" onclick="applyReportRangePreset('7d')" class="btn btn-secondary btn-sm py-0.5 min-h-[26px] text-xs">7 ngày qua</button>
+                    <button type="button" onclick="applyReportRangePreset('14d')" class="btn btn-secondary btn-sm py-0.5 min-h-[26px] text-xs">14 ngày qua</button>
+                    <button type="button" onclick="applyReportRangePreset('30d')" class="btn btn-secondary btn-sm py-0.5 min-h-[26px] text-xs">30 ngày qua</button>
+                    <button type="button" onclick="applyReportRangePreset('this_month')" class="btn btn-secondary btn-sm py-0.5 min-h-[26px] text-xs">Tháng này</button>
+                    <button type="button" onclick="applyReportRangePreset('last_month')" class="btn btn-secondary btn-sm py-0.5 min-h-[26px] text-xs">Tháng trước</button>
+                </div>
+            </div>
+
+            <div id="reportPeriodStatusLine" class="text-[13px] ink-secondary flex items-center justify-between gap-2 pt-1 border-t" style="border-color: var(--border-default);">
+                <span id="reportPeriodLabelText">Đang tải thống kê kỳ báo cáo...</span>
+                <span id="reportPeriodDaysBadge" class="badge badge-neutral font-mono text-xs">-- ngày</span>
+            </div>
+        </div>
+
+        <!-- Step 2: Two Separate Independent Export Cards -->
+        <div class="space-y-2.5">
+            <span class="text-sm font-semibold ink-primary flex items-center gap-2">
+                <i class="ph ph-download-simple ink-brand text-base"></i>
+                <span>2. Chọn loại báo cáo muốn xuất (Tách riêng 2 file Excel độc lập)</span>
+            </span>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- Card A: NVR Storage Report -->
+                <div id="reportCardStorage" class="surface-panel p-4 flex flex-col justify-between gap-3.5 border" style="border-color: var(--border-default);">
+                    <div class="space-y-2.5">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="flex items-center gap-2">
+                                <div class="w-9 h-9 rounded-md status-box-info flex items-center justify-center flex-shrink-0">
+                                    <i class="ph ph-hard-drives text-xl"></i>
+                                </div>
+                                <div>
+                                    <h4 class="font-display text-[15px] font-bold ink-primary leading-tight">Dung Lượng Ổ Ghi</h4>
+                                    <span class="text-xs ink-muted">Chỉ đầu ghi bật kiểm tra HDD · 3 sheet</span>
+                                </div>
+                            </div>
+                            <span id="reportStorageCountBadge" class="badge badge-info font-mono text-xs">-- ca</span>
+                        </div>
+
+                        <div id="reportStorageSummary" class="p-2.5 rounded surface-subtle text-xs font-mono ink-secondary leading-relaxed">
+                            Đang thống kê số liệu ca trực...
+                        </div>
+
+                        <ul class="text-xs ink-secondary space-y-1 list-disc list-inside leading-relaxed">
+                            <li><strong>Bảng Ca Trực:</strong> ma trận Ngày &times; Ca (7h/14h) &times; Đầu thu</li>
+                            <li><strong>Chi Tiết Theo Ca:</strong> GB trống/tổng, tốc độ GB/h, dự báo</li>
+                            <li><strong>Tổng Hợp Đầu Ghi:</strong> tỷ lệ đạt chuẩn &amp; mức trống thấp nhất</li>
+                        </ul>
+                    </div>
+
+                    <button type="button" id="btnExportStorageXlsx" onclick="downloadReportXlsx('storage')" class="btn btn-primary w-full justify-center">
+                        <i class="ph ph-file-xls text-base"></i>
+                        <span>Xuất Excel Dung Lượng Ổ Ghi</span>
+                    </button>
+                </div>
+
+                <!-- Card B: Camera Incidents Report -->
+                <div id="reportCardCamera" class="surface-panel p-4 flex flex-col justify-between gap-3.5 border" style="border-color: var(--border-default);">
+                    <div class="space-y-2.5">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="flex items-center gap-2">
+                                <div class="w-9 h-9 rounded-md status-box-error flex items-center justify-center flex-shrink-0">
+                                    <i class="ph ph-video-camera-slash text-xl"></i>
+                                </div>
+                                <div>
+                                    <h4 class="font-display text-[15px] font-bold ink-primary leading-tight">Sự Cố Camera</h4>
+                                    <span class="text-xs ink-muted">Chỉ sự cố mất tín hiệu Cam · 3 sheet</span>
+                                </div>
+                            </div>
+                            <span id="reportCameraCountBadge" class="badge badge-warning font-mono text-xs">-- sự cố</span>
+                        </div>
+
+                        <div id="reportCameraSummary" class="p-2.5 rounded surface-subtle text-xs font-mono ink-secondary leading-relaxed">
+                            Đang thống kê sự cố mất tín hiệu...
+                        </div>
+
+                        <ul class="text-xs ink-secondary space-y-1 list-disc list-inside leading-relaxed">
+                            <li><strong>Theo Ca Trực:</strong> tổng cam mất &amp; ghi chú từng đầu ghi mỗi ca</li>
+                            <li><strong>Chi Tiết Sự Cố:</strong> giờ GMT+7, kênh, tên/IP camera, xử lý</li>
+                            <li><strong>Thống Kê Ổn Định:</strong> xếp hạng đầu ghi &amp; top kênh hay lỗi</li>
+                        </ul>
+
+                        <label class="inline-flex items-center gap-2 text-xs ink-secondary cursor-pointer pt-0.5">
+                            <input type="checkbox" id="reportIncludeRestored" checked class="w-3.5 h-3.5 rounded accent-blue-600">
+                            <span>Bao gồm cả lịch sử khôi phục tín hiệu (đã lên) trong sheet Chi Tiết</span>
+                        </label>
+                    </div>
+
+                    <button type="button" id="btnExportCameraXlsx" onclick="downloadReportXlsx('camera')" class="btn btn-primary w-full justify-center" style="background-color: #15803d; border-color: #15803d;">
+                        <i class="ph ph-file-xls text-base"></i>
+                        <span>Xuất Excel Sự Cố Camera</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="pt-2 flex items-center justify-end border-t" style="border-color: var(--border-default);">
+            <button type="button" onclick="closeReportExportModal()" class="btn btn-secondary btn-sm">Đóng</button>
+        </div>
+    </div>
+</div>

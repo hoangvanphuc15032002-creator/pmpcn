@@ -34,6 +34,14 @@
                 <i class="ph ph-paper-plane-tilt ink-online text-base"></i>
                 <span>Gửi Telegram</span>
             </button>
+            <button type="button" onclick="syncGoogleSheetsFromShifts(this)" id="btnShiftSyncGsheet" class="btn btn-secondary btn-sm" title="Quét trực tiếp và ghi dung lượng ổ cứng + camera mất ca hiện tại lên Google Sheets">
+                <i class="ph ph-file-xls ink-online text-base"></i>
+                <span>Ghi Google Sheet</span>
+            </button>
+            <button type="button" onclick="openReportExportModal('storage')" class="btn btn-secondary btn-sm" title="Xuất báo cáo Excel theo tháng hoặc khoảng ngày (tách riêng Ổ ghi & Sự cố Camera)">
+                <i class="ph ph-download-simple ink-brand text-base"></i>
+                <span>Xuất Báo Cáo</span>
+            </button>
             <button type="button" onclick="switchTab('settings')" class="btn btn-ghost btn-sm" title="Cấu hình Telegram Bot & Giờ ca">
                 <i class="ph ph-sliders-horizontal text-base"></i>
                 <span class="hidden sm:inline">Cấu hình</span>

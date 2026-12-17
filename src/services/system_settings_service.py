@@ -25,6 +25,17 @@ SETTING_SHIFT_MORNING_START = "shift_morning_start"       # Default "07:00"
 SETTING_SHIFT_AFTERNOON_START = "shift_afternoon_start"   # Default "14:00"
 SETTING_NVR_BURN_RATES = "nvr_burn_rates"                 # JSON map {nvr_id: gb_per_hour}
 
+# Google Sheets Webhook Sync settings keys
+SETTING_GSHEET_ENABLED = "gsheet_enabled"
+SETTING_GSHEET_SECRET_TOKEN = "gsheet_secret_token"
+SETTING_GSHEET_STORAGE_ENABLED = "gsheet_storage_enabled"
+SETTING_GSHEET_STORAGE_WEBHOOK_URL = "gsheet_storage_webhook_url"
+SETTING_GSHEET_CAMERA_ENABLED = "gsheet_camera_enabled"
+SETTING_GSHEET_CAMERA_WEBHOOK_URL = "gsheet_camera_webhook_url"
+SETTING_GSHEET_COLUMN_MAP = "gsheet_column_map"           # JSON map {str(nvr_id): sheet_col_header}
+SETTING_GSHEET_PER_DRIVE_MULTILINE = "gsheet_per_drive_multiline"
+SETTING_GSHEET_LAST_SYNC = "gsheet_last_sync"             # JSON metadata of most recent sync attempt
+
 _CACHE: Dict[str, str] = {}
 
 
@@ -268,3 +279,150 @@ class SystemSettingsService:
             await cls.set_value(SETTING_NVR_BURN_RATES, json.dumps(burn_rates), "NVR Burn Rates (GB/h)", db=db)
 
         return await cls.get_telegram_config(db=db)
+
+    @classmethod
+    async def get_google_sheets_config(cls, db: Optional[AsyncSession] = None) -> Dict[str, Any]:
+        """Get consolidated Google Sheets Apps Script Webhook configuration."""
+        import secrets
+
+        enabled_str = await cls.get_value(SETTING_GSHEET_ENABLED, "false", db=db)
+        enabled = (enabled_str or "false").lower() == "true"
+
+        secret_token = await cls.get_value(SETTING_GSHEET_SECRET_TOKEN, "", db=db) or ""
+        if not secret_token:
+            secret_token = secrets.token_urlsafe(18)
+            try:
+                await cls.set_value(
+                    SETTING_GSHEET_SECRET_TOKEN,
+                    secret_token,
+                    "Shared Secret Token for Google Apps Script Webhooks",
+                    db=db,
+                )
+            except Exception:
+                pass
+
+        storage_enabled_str = await cls.get_value(SETTING_GSHEET_STORAGE_ENABLED, "true", db=db)
+        storage_enabled = (storage_enabled_str or "true").lower() == "true"
+        storage_url = (await cls.get_value(SETTING_GSHEET_STORAGE_WEBHOOK_URL, "", db=db) or "").strip()
+
+        camera_enabled_str = await cls.get_value(SETTING_GSHEET_CAMERA_ENABLED, "true", db=db)
+        camera_enabled = (camera_enabled_str or "true").lower() == "true"
+        camera_url = (await cls.get_value(SETTING_GSHEET_CAMERA_WEBHOOK_URL, "", db=db) or "").strip()
+
+        per_drive_str = await cls.get_value(SETTING_GSHEET_PER_DRIVE_MULTILINE, "true", db=db)
+        per_drive_multiline = (per_drive_str or "true").lower() == "true"
+
+        col_map_raw = await cls.get_value(SETTING_GSHEET_COLUMN_MAP, "{}", db=db) or "{}"
+        try:
+            column_map = json.loads(col_map_raw)
+            if not isinstance(column_map, dict):
+                column_map = {}
+        except Exception:
+            column_map = {}
+
+        last_sync_raw = await cls.get_value(SETTING_GSHEET_LAST_SYNC, "", db=db) or ""
+        last_sync: Optional[Dict[str, Any]] = None
+        if last_sync_raw:
+            try:
+                parsed = json.loads(last_sync_raw)
+                if isinstance(parsed, dict):
+                    last_sync = parsed
+            except Exception:
+                last_sync = None
+
+        return {
+            "enabled": enabled,
+            "secret_token": secret_token,
+            "storage_enabled": storage_enabled,
+            "storage_webhook_url": storage_url,
+            "camera_enabled": camera_enabled,
+            "camera_webhook_url": camera_url,
+            "per_drive_multiline": per_drive_multiline,
+            "column_map": {str(k): str(v) for k, v in column_map.items()},
+            "has_storage_url": bool(storage_url),
+            "has_camera_url": bool(camera_url),
+            "is_configured": bool(enabled and ((storage_enabled and storage_url) or (camera_enabled and camera_url))),
+            "last_sync": last_sync,
+        }
+
+    @classmethod
+    async def update_google_sheets_config(
+        cls,
+        enabled: Optional[bool] = None,
+        secret_token: Optional[str] = None,
+        storage_enabled: Optional[bool] = None,
+        storage_webhook_url: Optional[str] = None,
+        camera_enabled: Optional[bool] = None,
+        camera_webhook_url: Optional[str] = None,
+        per_drive_multiline: Optional[bool] = None,
+        column_map: Optional[Dict[str, str]] = None,
+        last_sync: Optional[Dict[str, Any]] = None,
+        db: Optional[AsyncSession] = None,
+    ) -> Dict[str, Any]:
+        """Persist Google Sheets webhook settings and column mappings."""
+        if enabled is not None:
+            await cls.set_value(
+                SETTING_GSHEET_ENABLED,
+                "true" if enabled else "false",
+                "Master Toggle for Google Sheets Auto-Sync",
+                db=db,
+            )
+        if secret_token is not None and secret_token.strip():
+            await cls.set_value(
+                SETTING_GSHEET_SECRET_TOKEN,
+                secret_token.strip(),
+                "Shared Secret Token for Google Apps Script Webhooks",
+                db=db,
+            )
+        if storage_enabled is not None:
+            await cls.set_value(
+                SETTING_GSHEET_STORAGE_ENABLED,
+                "true" if storage_enabled else "false",
+                "Enable HDD Storage Google Sheet Sync",
+                db=db,
+            )
+        if storage_webhook_url is not None:
+            await cls.set_value(
+                SETTING_GSHEET_STORAGE_WEBHOOK_URL,
+                storage_webhook_url.strip(),
+                "Apps Script Web App URL for HDD Storage Sheet",
+                db=db,
+            )
+        if camera_enabled is not None:
+            await cls.set_value(
+                SETTING_GSHEET_CAMERA_ENABLED,
+                "true" if camera_enabled else "false",
+                "Enable Camera Outage Google Sheet Sync",
+                db=db,
+            )
+        if camera_webhook_url is not None:
+            await cls.set_value(
+                SETTING_GSHEET_CAMERA_WEBHOOK_URL,
+                camera_webhook_url.strip(),
+                "Apps Script Web App URL for Camera Daily Status Sheet",
+                db=db,
+            )
+        if per_drive_multiline is not None:
+            await cls.set_value(
+                SETTING_GSHEET_PER_DRIVE_MULTILINE,
+                "true" if per_drive_multiline else "false",
+                "Format each physical HDD drive on its own line (free/total)",
+                db=db,
+            )
+        if column_map is not None:
+            clean_map = {str(k): str(v).strip() for k, v in column_map.items()}
+            await cls.set_value(
+                SETTING_GSHEET_COLUMN_MAP,
+                json.dumps(clean_map, ensure_ascii=False),
+                "Mapping of NVR ID to Google Sheet column header",
+                db=db,
+            )
+        if last_sync is not None:
+            await cls.set_value(
+                SETTING_GSHEET_LAST_SYNC,
+                json.dumps(last_sync, ensure_ascii=False),
+                "Most recent Google Sheets shift sync result",
+                db=db,
+            )
+
+        return await cls.get_google_sheets_config(db=db)

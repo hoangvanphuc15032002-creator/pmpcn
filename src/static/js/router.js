@@ -22,6 +22,8 @@ const ViewRouter = {
         { id: 'modalsMount', url: '/static/components/modal-camera-matrix.html', append: true },
         { id: 'modalsMount', url: '/static/components/modal-seed-sample.html', append: true },
         { id: 'modalsMount', url: '/static/components/modal-polling-settings.html', append: true },
+        { id: 'modalsMount', url: '/static/components/modal-gsheet-script.html', append: true },
+        { id: 'modalsMount', url: '/static/components/modal-report-export.html', append: true },
     ],
 
     cache: new Map(),
@@ -33,7 +35,7 @@ const ViewRouter = {
         if (this.cache.has(url)) {
             return this.cache.get(url);
         }
-        const cacheBustedUrl = `${url}?v=26`;
+        const cacheBustedUrl = `${url}?v=30`;
         const resp = await fetch(cacheBustedUrl);
         if (!resp.ok) {
             throw new Error(`Failed to load template [${url}]: HTTP ${resp.status}`);

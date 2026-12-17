@@ -57,6 +57,9 @@ async function loadTelegramSettingsData() {
         console.error('Failed to load telegram settings:', err);
         showToast(`Không thể tải cấu hình Telegram: ${err.message}`, 'error');
     }
+
+    // Load Google Sheets integration panel alongside Telegram settings
+    await loadGoogleSheetsSettings();
 }
 
 /**
@@ -400,4 +403,365 @@ async function handleSavePollingOnlyFromSettings() {
         document.getElementById('teleCfgUiRefreshInterval')?.value,
         document.getElementById('btnSavePollingOnly')
     );
+}
+
+// =========================================================================
+// GOOGLE SHEETS WEBHOOK INTEGRATION (AUTO 07H & 14H + MONTHLY AUTO-TAB)
+// =========================================================================
+
+const GsheetUiState = {
+    config: null,
+    scripts: null,
+    activeScriptTab: 'storage',
+};
+
+async function loadGoogleSheetsSettings() {
+    if (!hasRole([ROLES.SUPER_ADMIN, ROLES.ADMIN])) return null;
+
+    try {
+        const data = await apiRequest('/settings/google-sheets');
+        GsheetUiState.config = data;
+
+        const enabledEl = document.getElementById('gsheetCfgEnabled');
+        const secretEl = document.getElementById('gsheetCfgSecretToken');
+        const storageEnEl = document.getElementById('gsheetCfgStorageEnabled');
+        const storageUrlEl = document.getElementById('gsheetCfgStorageUrl');
+        const cameraEnEl = document.getElementById('gsheetCfgCameraEnabled');
+        const cameraUrlEl = document.getElementById('gsheetCfgCameraUrl');
+        const perDriveEl = document.getElementById('gsheetCfgPerDriveMultiline');
+        const monthHintEl = document.getElementById('gsheetCurrentMonthHint');
+        const badgeEl = document.getElementById('gsheetStatusBadge');
+        const lastSyncEl = document.getElementById('gsheetLastSyncBox');
+
+        if (enabledEl) enabledEl.checked = Boolean(data.enabled);
+        if (secretEl) secretEl.value = data.secret_token || '';
+        if (storageEnEl) storageEnEl.checked = data.storage_enabled !== false;
+        if (storageUrlEl) storageUrlEl.value = data.storage_webhook_url || '';
+        if (cameraEnEl) cameraEnEl.checked = data.camera_enabled !== false;
+        if (cameraUrlEl) cameraUrlEl.value = data.camera_webhook_url || '';
+        if (perDriveEl) perDriveEl.checked = data.per_drive_multiline !== false;
+        if (monthHintEl && data.current_month_sheet) {
+            monthHintEl.textContent = data.current_month_sheet;
+        }
+
+        if (badgeEl) {
+            if (data.is_configured) {
+                badgeEl.className = 'badge badge-online text-xs';
+                badgeEl.innerHTML = '<span class="status-dot online"></span>Đang Hoạt Động';
+            } else if (data.has_storage_url || data.has_camera_url) {
+                badgeEl.className = 'badge badge-warning text-xs';
+                badgeEl.innerHTML = '<span class="status-dot warning"></span>Đang Tạm Tắt';
+            } else {
+                badgeEl.className = 'badge badge-neutral text-xs';
+                badgeEl.textContent = 'Chưa cấu hình';
+            }
+        }
+
+        if (lastSyncEl) {
+            const ls = data.last_sync;
+            if (ls && ls.synced_at) {
+                lastSyncEl.classList.remove('hidden');
+                lastSyncEl.className = `rounded-md p-3 text-[13px] flex items-start gap-2.5 ${ls.success ? 'status-box-online' : 'status-box-warning'}`;
+                lastSyncEl.innerHTML = `
+                    <i class="ph ${ls.success ? 'ph-check-circle' : 'ph-warning'} text-base flex-shrink-0 mt-0.5"></i>
+                    <div class="min-w-0">
+                        <div class="font-semibold">Lần ghi gần nhất: ${formatDate(ls.synced_at)} · Tab <code>${escapeHtml(ls.sheet_name || '')}</code> (${escapeHtml(ls.shift_label || '')})</div>
+                        <div class="text-xs opacity-90 mt-0.5 break-words">${escapeHtml(ls.message || '')}</div>
+                    </div>
+                `;
+            } else {
+                lastSyncEl.classList.add('hidden');
+            }
+        }
+
+        renderGsheetColumnMapping(data.nvr_mappings || []);
+        return data;
+    } catch (err) {
+        console.error('Failed to load Google Sheets settings:', err);
+        return null;
+    }
+}
+
+function renderGsheetColumnMapping(nvrMappings) {
+    const tbody = document.getElementById('gsheetColumnMapBody');
+    if (!tbody) return;
+
+    if (!Array.isArray(nvrMappings) || nvrMappings.length === 0) {
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="3" class="py-4 px-3 text-center text-xs ink-muted">Chưa có thiết bị NVR nào trong hệ thống.</td>
+            </tr>
+        `;
+        return;
+    }
+
+    tbody.innerHTML = nvrMappings.map(m => {
+        const checkStorage = m.check_storage !== false;
+        const modeBadge = checkStorage
+            ? '<span class="badge badge-online text-[11px] py-0.5 px-1.5">Kiểm tra HDD</span>'
+            : '<span class="badge badge-info text-[11px] py-0.5 px-1.5" title="Đầu ghi chỉ giám sát Camera sẽ tự bỏ qua khi ghi Sheet ổ cứng">Chỉ Cam · Bỏ qua</span>';
+        return `
+            <tr class="${checkStorage ? '' : 'opacity-65'}">
+                <td class="py-2 px-3">
+                    <div class="font-semibold ink-primary">${escapeHtml(m.nvr_name)}</div>
+                    <div class="text-xs font-mono ink-muted">${escapeHtml(m.ip)}</div>
+                </td>
+                <td class="py-2 px-3 whitespace-nowrap">${modeBadge}</td>
+                <td class="py-2 px-3">
+                    <input type="text"
+                        data-gsheet-col-nvr="${m.nvr_id}"
+                        value="${escapeHtml(m.column_name || '')}"
+                        placeholder="${escapeHtml(m.suggested_column || m.nvr_name)}"
+                        ${checkStorage ? '' : 'disabled'}
+                        class="form-input input-sm text-[13px] w-full">
+                </td>
+            </tr>
+        `;
+    }).join('');
+}
+
+function _collectGsheetColumnMapFromUI() {
+    const map = {};
+    document.querySelectorAll('input[data-gsheet-col-nvr]').forEach(inp => {
+        const nvrId = inp.getAttribute('data-gsheet-col-nvr');
+        if (nvrId) {
+            map[String(nvrId)] = (inp.value || '').trim();
+        }
+    });
+    return map;
+}
+
+async function handleSaveGoogleSheetsSettings(event) {
+    if (event) event.preventDefault();
+
+    const btn = document.getElementById('btnSaveGsheetSettings');
+    const origHtml = btn ? btn.innerHTML : '';
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="ph ph-spinner-gap animate-spin text-base"></i><span>Đang lưu...</span>';
+    }
+
+    try {
+        const payload = {
+            enabled: Boolean(document.getElementById('gsheetCfgEnabled')?.checked),
+            secret_token: (document.getElementById('gsheetCfgSecretToken')?.value || '').trim(),
+            storage_enabled: Boolean(document.getElementById('gsheetCfgStorageEnabled')?.checked),
+            storage_webhook_url: (document.getElementById('gsheetCfgStorageUrl')?.value || '').trim(),
+            camera_enabled: Boolean(document.getElementById('gsheetCfgCameraEnabled')?.checked),
+            camera_webhook_url: (document.getElementById('gsheetCfgCameraUrl')?.value || '').trim(),
+            per_drive_multiline: Boolean(document.getElementById('gsheetCfgPerDriveMultiline')?.checked),
+            column_map: _collectGsheetColumnMapFromUI(),
+        };
+
+        const res = await apiRequest('/settings/google-sheets', 'POST', payload);
+        GsheetUiState.scripts = null; // Force regenerate scripts if secret token changed
+        showToast(res.message || 'Đã lưu cấu hình Google Sheets!', 'success');
+        await loadGoogleSheetsSettings();
+    } catch (err) {
+        console.error('Save Google Sheets settings failed:', err);
+        showToast(`Lỗi lưu cấu hình Google Sheets: ${err.message}`, 'error');
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = origHtml;
+        }
+    }
+}
+
+function regenerateGsheetSecret() {
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-';
+    let token = '';
+    for (let i = 0; i < 24; i++) {
+        token += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    const el = document.getElementById('gsheetCfgSecretToken');
+    if (el) el.value = token;
+    GsheetUiState.scripts = null;
+    showToast('Đã tạo Secret Token mới — nhớ nhấn "Lưu cấu hình Google Sheets" và cập nhật vào Apps Script!', 'info');
+}
+
+async function copyGsheetSecret() {
+    const val = (document.getElementById('gsheetCfgSecretToken')?.value || '').trim();
+    if (!val) return;
+    try {
+        await navigator.clipboard.writeText(val);
+        showToast('Đã sao chép Secret Token!', 'success');
+    } catch {
+        showToast('Không thể truy cập clipboard tự động, vui lòng bôi đen để copy.', 'warning');
+    }
+}
+
+async function testGoogleSheetsWebhook(target = 'storage') {
+    const isCamera = target === 'camera';
+    const urlInput = document.getElementById(isCamera ? 'gsheetCfgCameraUrl' : 'gsheetCfgStorageUrl');
+    const url = (urlInput?.value || '').trim();
+    const secret = (document.getElementById('gsheetCfgSecretToken')?.value || '').trim();
+
+    if (!url) {
+        showToast(`Vui lòng dán đường link Webhook của ${isCamera ? 'File 2 (Camera)' : 'File 1 (Ổ cứng)'} trước!`, 'warning');
+        return;
+    }
+
+    const btn = document.getElementById(isCamera ? 'btnTestGsheetCamera' : 'btnTestGsheetStorage');
+    const origHtml = btn ? btn.innerHTML : '';
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="ph ph-spinner-gap animate-spin text-base"></i><span>Đang thử...</span>';
+    }
+
+    try {
+        const res = await apiRequest('/settings/google-sheets/test', 'POST', {
+            target: isCamera ? 'camera' : 'storage',
+            webhook_url: url,
+            secret_token: secret,
+        });
+        const isDark = document.documentElement.classList.contains('dark');
+        if (res && res.success) {
+            const sheetsList = (res.data && Array.isArray(res.data.sheets))
+                ? `<div class="mt-2 text-xs opacity-80">Các tab hiện có: <code>${escapeHtml(res.data.sheets.join(', '))}</code></div>`
+                : '';
+            Swal.fire({
+                icon: 'success',
+                title: 'Kết nối Google Sheet thành công!',
+                html: `<div class="text-sm">${escapeHtml(res.message || 'Webhook phản hồi tốt.')}${sheetsList}</div>`,
+                background: isDark ? '#1e293b' : '#ffffff',
+                color: isDark ? '#f8fafc' : '#0f172a',
+            });
+        } else {
+            Swal.fire({
+                icon: 'error',
+                title: 'Không kết nối được Google Sheet',
+                text: (res && res.message) || 'Vui lòng kiểm tra lại URL Web App (/exec) và quyền Anyone.',
+                background: isDark ? '#1e293b' : '#ffffff',
+                color: isDark ? '#f8fafc' : '#0f172a',
+            });
+        }
+    } catch (err) {
+        showToast(`Lỗi kiểm tra Webhook: ${err.message}`, 'error');
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = origHtml;
+        }
+    }
+}
+
+async function syncGoogleSheetsNow(triggerBtn = null, shiftOverride = null) {
+    const btn = triggerBtn || document.getElementById('btnSyncGsheetNow');
+    const origHtml = btn ? btn.innerHTML : '';
+    const shiftSel = shiftOverride !== null
+        ? shiftOverride
+        : (document.getElementById('gsheetSyncShiftSelect')?.value || '');
+
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="ph ph-spinner-gap animate-spin text-base"></i><span>Đang ghi Sheet...</span>';
+    }
+
+    try {
+        const res = await apiRequest('/settings/google-sheets/sync-now', 'POST', {
+            shift_type: shiftSel || null,
+            poll_live: true,
+            overwrite_note: false,
+            sync_storage: true,
+            sync_camera: true,
+        });
+        if (res && res.success) {
+            showToast(res.message || 'Đã ghi dữ liệu lên Google Sheets thành công!', 'success');
+        } else {
+            showToast((res && res.message) || 'Chưa thể ghi lên Google Sheets (kiểm tra cấu hình Webhook).', 'warning');
+        }
+        if (document.getElementById('gsheetLastSyncBox')) {
+            await loadGoogleSheetsSettings();
+        }
+    } catch (err) {
+        showToast(`Lỗi đồng bộ Google Sheets: ${err.message}`, 'error');
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = origHtml;
+        }
+    }
+}
+
+async function syncGoogleSheetsFromShifts(btnEl) {
+    await syncGoogleSheetsNow(btnEl, '');
+}
+
+async function openGsheetScriptModal(initialTab = 'storage') {
+    const modal = document.getElementById('modalGsheetScript');
+    if (!modal) return;
+
+    GsheetUiState.activeScriptTab = initialTab === 'camera' ? 'camera' : 'storage';
+    const currentSecret = (document.getElementById('gsheetCfgSecretToken')?.value || '').trim();
+
+    modal.classList.remove('hidden');
+    const textarea = document.getElementById('gsheetScriptTextarea');
+    if (textarea) textarea.value = '// Đang tải mã Google Apps Script...';
+
+    try {
+        const qs = currentSecret ? `?secret_override=${encodeURIComponent(currentSecret)}` : '';
+        const res = await apiRequest(`/settings/google-sheets/scripts${qs}`);
+        GsheetUiState.scripts = res;
+        switchGsheetScriptTab(GsheetUiState.activeScriptTab);
+    } catch (err) {
+        if (textarea) textarea.value = `// Lỗi tải mã script: ${err.message}`;
+    }
+}
+
+function switchGsheetScriptTab(tab) {
+    GsheetUiState.activeScriptTab = tab === 'camera' ? 'camera' : 'storage';
+    const isCam = GsheetUiState.activeScriptTab === 'camera';
+
+    const btnSt = document.getElementById('btnGsheetTabStorage');
+    const btnCam = document.getElementById('btnGsheetTabCamera');
+    if (btnSt) btnSt.className = isCam ? 'btn btn-ghost btn-sm' : 'btn btn-primary btn-sm';
+    if (btnCam) btnCam.className = isCam ? 'btn btn-primary btn-sm' : 'btn btn-ghost btn-sm';
+
+    const fname = document.getElementById('gsheetScriptFilename');
+    const meta = document.getElementById('gsheetScriptMeta');
+    const textarea = document.getElementById('gsheetScriptTextarea');
+
+    if (fname) fname.textContent = isCam ? 'camera_sheet.gs (File 2 — Theo dõi Camera mất)' : 'storage_sheet.gs (File 1 — Dung lượng ổ cứng)';
+    if (meta) {
+        meta.textContent = isCam
+            ? 'Tự tạo tab tháng mới T{tháng}.{năm} · Điền cột E (Camera mất) & cột F (Ghi chú)'
+            : 'Tự tạo tab tháng mới T{tháng}.{năm} · Nhân bản cột đầu thu · Hỗ trợ nhiều ổ/ô';
+    }
+    if (textarea && GsheetUiState.scripts) {
+        textarea.value = isCam
+            ? (GsheetUiState.scripts.camera_script || '')
+            : (GsheetUiState.scripts.storage_script || '');
+        textarea.scrollTop = 0;
+    }
+}
+
+async function copyActiveGsheetScript() {
+    const textarea = document.getElementById('gsheetScriptTextarea');
+    const btn = document.getElementById('btnCopyGsheetScript');
+    if (!textarea || !textarea.value) return;
+
+    try {
+        await navigator.clipboard.writeText(textarea.value);
+    } catch {
+        textarea.select();
+        document.execCommand('copy');
+    }
+
+    if (btn) {
+        const orig = btn.innerHTML;
+        btn.innerHTML = '<i class="ph ph-check text-base"></i><span>Đã sao chép!</span>';
+        setTimeout(() => { btn.innerHTML = orig; }, 1800);
+    }
+    showToast(
+        GsheetUiState.activeScriptTab === 'camera'
+            ? 'Đã sao chép mã Apps Script File 2 (Camera mất)!'
+            : 'Đã sao chép mã Apps Script File 1 (Ổ cứng)!',
+        'success'
+    );
+}
+
+function closeGsheetScriptModal() {
+    const modal = document.getElementById('modalGsheetScript');
+    if (modal) modal.classList.add('hidden');
 }

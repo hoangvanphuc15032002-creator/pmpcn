@@ -1,7 +1,9 @@
-from typing import Any, Dict, Optional
+from datetime import date
+from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.api.dependencies import (
@@ -11,7 +13,15 @@ from src.api.dependencies import (
     require_manager_or_above,
 )
 from src.integrations.telegram_client import telegram_client
-from src.services.camera_monitor import camera_monitor_service
+from src.models.nvr import NVR
+from src.models.shift_inspection import ShiftType
+from src.services.camera_monitor import camera_monitor_service, scan_all_nvrs_cameras
+from src.services.google_sheets_service import (
+    GoogleSheetsService,
+    format_month_sheet_name,
+    suggest_sheet_column_name,
+)
+from src.services.nvr_poller import poll_all_nvrs_storage
 from src.services.shift_service import ShiftService
 from src.services.storage_watchdog import storage_watchdog
 from src.services.system_settings_service import SystemSettingsService
@@ -52,6 +62,32 @@ class TelegramConfigRequest(BaseModel):
 class TelegramTestRequest(BaseModel):
     bot_token: Optional[str] = Field(None, description="Optional override Bot Token to test")
     chat_id: Optional[str] = Field(None, description="Optional override Chat ID to test")
+
+
+class GoogleSheetsConfigRequest(BaseModel):
+    enabled: Optional[bool] = None
+    secret_token: Optional[str] = None
+    storage_enabled: Optional[bool] = None
+    storage_webhook_url: Optional[str] = None
+    camera_enabled: Optional[bool] = None
+    camera_webhook_url: Optional[str] = None
+    per_drive_multiline: Optional[bool] = None
+    column_map: Optional[Dict[str, str]] = None
+
+
+class GoogleSheetsTestRequest(BaseModel):
+    target: str = Field(default="storage", description="storage | camera")
+    webhook_url: Optional[str] = None
+    secret_token: Optional[str] = None
+
+
+class GoogleSheetsSyncNowRequest(BaseModel):
+    shift_type: Optional[str] = Field(None, description="MORNING, AFTERNOON, or null for auto-detect")
+    inspection_date: Optional[str] = Field(None, description="YYYY-MM-DD or null for today")
+    poll_live: bool = Field(True, description="Refresh live HDD & Camera statuses before writing to Sheet")
+    overwrite_note: bool = Field(False, description="Overwrite manual notes in Camera sheet if cell is non-empty")
+    sync_storage: bool = Field(True)
+    sync_camera: bool = Field(True)
 
 
 @router.get(
@@ -199,3 +235,158 @@ async def send_test_shift_report(
         else "Đã kiểm tra nhưng chưa thể gửi Telegram (vui lòng kiểm tra lại Bot Token, Chat ID và quyền của bot trong nhóm).",
         "result": result,
     }
+
+
+@router.get(
+    "/google-sheets",
+    summary="Get Google Sheets Webhook Configuration & NVR Column Mapping",
+    dependencies=[Depends(require_admin_or_above)],
+)
+async def get_google_sheets_settings(
+    db: AsyncSession = Depends(get_db),
+) -> Dict[str, Any]:
+    """Retrieve Google Sheets integration settings along with current NVRs for column mapping."""
+    cfg = await SystemSettingsService.get_google_sheets_config(db=db)
+    nvrs = list((await db.execute(select(NVR).order_by(NVR.id.asc()))).scalars().all())
+    saved_map = cfg.get("column_map") or {}
+
+    nvr_mappings: List[Dict[str, Any]] = []
+    for nvr in nvrs:
+        key = str(nvr.id)
+        suggested = suggest_sheet_column_name(nvr.name)
+        current_col = saved_map[key] if key in saved_map else suggested
+        nvr_mappings.append({
+            "nvr_id": nvr.id,
+            "nvr_name": nvr.name,
+            "ip": nvr.ip,
+            "check_storage": bool(getattr(nvr, "check_storage", True)),
+            "suggested_column": suggested,
+            "column_name": current_col,
+        })
+
+    return {
+        **cfg,
+        "current_month_sheet": format_month_sheet_name(date.today()),
+        "nvr_mappings": nvr_mappings,
+    }
+
+
+@router.post(
+    "/google-sheets",
+    summary="Update Google Sheets Webhook Configuration",
+    dependencies=[Depends(require_admin_or_above)],
+)
+async def update_google_sheets_settings(
+    req: GoogleSheetsConfigRequest,
+    db: AsyncSession = Depends(get_db),
+) -> Dict[str, Any]:
+    """Save Google Sheets Apps Script webhook URLs, secret token, and NVR-to-column mapping."""
+    updated = await SystemSettingsService.update_google_sheets_config(
+        enabled=req.enabled,
+        secret_token=req.secret_token,
+        storage_enabled=req.storage_enabled,
+        storage_webhook_url=req.storage_webhook_url,
+        camera_enabled=req.camera_enabled,
+        camera_webhook_url=req.camera_webhook_url,
+        per_drive_multiline=req.per_drive_multiline,
+        column_map=req.column_map,
+        db=db,
+    )
+    return {
+        "success": True,
+        "message": "Đã lưu cấu hình tích hợp Google Sheets thành công!",
+        "config": updated,
+    }
+
+
+@router.get(
+    "/google-sheets/scripts",
+    summary="Get Ready-to-Paste Google Apps Script Code for Both Sheets",
+    dependencies=[Depends(require_admin_or_above)],
+)
+async def get_google_sheets_scripts(
+    secret_override: Optional[str] = None,
+    db: AsyncSession = Depends(get_db),
+) -> Dict[str, Any]:
+    """Return customized Google Apps Script source for File 1 (HDD Storage) and File 2 (Camera Outages)."""
+    cfg = await SystemSettingsService.get_google_sheets_config(db=db)
+    token = (secret_override or "").strip() or cfg.get("secret_token", "")
+    return {
+        "secret_token": token,
+        "current_month_sheet": format_month_sheet_name(date.today()),
+        "storage_script": GoogleSheetsService.generate_storage_apps_script(token),
+        "camera_script": GoogleSheetsService.generate_camera_apps_script(token),
+    }
+
+
+@router.post(
+    "/google-sheets/test",
+    summary="Test Connection to a Google Apps Script Web App Webhook",
+    dependencies=[Depends(require_admin_or_above)],
+)
+async def test_google_sheets_webhook(
+    req: GoogleSheetsTestRequest,
+    db: AsyncSession = Depends(get_db),
+) -> Dict[str, Any]:
+    """Send a ping request to verify deployment URL, 'Anyone' access level, and secret token."""
+    cfg = await SystemSettingsService.get_google_sheets_config(db=db)
+    kind = "camera" if (req.target or "").lower() == "camera" else "storage"
+    url = (req.webhook_url or "").strip() or (
+        cfg.get("camera_webhook_url", "") if kind == "camera" else cfg.get("storage_webhook_url", "")
+    )
+    token = (req.secret_token or "").strip() or cfg.get("secret_token", "")
+    return await GoogleSheetsService.test_webhook(url, token, sheet_kind=kind)
+
+
+@router.post(
+    "/google-sheets/sync-now",
+    summary="Sync Current (or Specified) Shift Data to Google Sheets Immediately",
+    dependencies=[Depends(require_manager_or_above)],
+)
+async def sync_google_sheets_now(
+    req: Optional[GoogleSheetsSyncNowRequest] = None,
+    db: AsyncSession = Depends(get_db),
+) -> Dict[str, Any]:
+    """Optionally poll live HDD & camera states, then write shift data directly to Google Sheets."""
+    payload = req or GoogleSheetsSyncNowRequest()
+
+    shift_enum: Optional[ShiftType] = None
+    if payload.shift_type:
+        upper = payload.shift_type.strip().upper()
+        if upper in (ShiftType.MORNING.value, ShiftType.AFTERNOON.value):
+            shift_enum = ShiftType(upper)
+
+    target_date: Optional[date] = None
+    if payload.inspection_date:
+        try:
+            target_date = date.fromisoformat(payload.inspection_date.strip())
+        except ValueError:
+            return {"success": False, "message": "Định dạng ngày không hợp lệ (cần YYYY-MM-DD)."}
+
+    if payload.poll_live:
+        if payload.sync_storage:
+            try:
+                await poll_all_nvrs_storage(db=db, send_alerts=False)
+            except Exception:
+                pass
+        if payload.sync_camera:
+            try:
+                await scan_all_nvrs_cameras(
+                    db=db,
+                    refresh_meta=False,
+                    send_alerts=False,
+                    record_history=False,
+                    is_background=False,
+                )
+            except Exception:
+                pass
+
+    return await GoogleSheetsService.sync_shift(
+        db=db,
+        shift_type=shift_enum,
+        target_date=target_date,
+        force=True,
+        overwrite_note=payload.overwrite_note,
+        sync_storage=payload.sync_storage,
+        sync_camera=payload.sync_camera,
+    )

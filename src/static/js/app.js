@@ -124,7 +124,7 @@ function switchTab(tabId) {
         if (headerSub) headerSub.textContent = 'Vận hành';
         loadLogsData(false);
     } else if (tabId === 'settings') {
-        if (headerTitle) headerTitle.textContent = 'Cấu Hình Telegram & Quét Nền';
+        if (headerTitle) headerTitle.textContent = 'Telegram, Google Sheets & Quét Nền';
         if (headerSub) headerSub.textContent = 'Hệ thống';
         loadTelegramSettingsData();
     } else if (tabId === 'users') {
