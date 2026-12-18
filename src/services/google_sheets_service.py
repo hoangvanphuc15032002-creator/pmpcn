@@ -272,6 +272,34 @@ class GoogleSheetsService:
             "note": "\n".join(note_lines),
         }
 
+    ALLOWED_WEBHOOK_HOSTS = frozenset({"script.google.com", "script.googleusercontent.com"})
+
+    @classmethod
+    def _validate_webhook_url(cls, raw_url: str, *, allow_redirect_host: bool = False) -> Optional[str]:
+        """Validate Google Apps Script webhook URL against strict HTTPS & host allowlist (SSRF protection)."""
+        from urllib.parse import urlparse
+
+        url = (raw_url or "").strip()
+        if not url:
+            return "Chưa nhập đường dẫn Webhook Google Apps Script."
+
+        parsed = urlparse(url)
+        if parsed.scheme.lower() != "https":
+            return "URL Webhook bắt buộc sử dụng giao thức HTTPS (https://script.google.com/...)."
+        if parsed.username or parsed.password:
+            return "URL Webhook không được chứa thông tin xác thực nhúng."
+        if parsed.port is not None and parsed.port != 443:
+            return "URL Webhook không được dùng cổng tùy chỉnh (chỉ cho phép HTTPS cổng 443)."
+
+        host = (parsed.hostname or "").lower()
+        allowed = cls.ALLOWED_WEBHOOK_HOSTS if allow_redirect_host else {"script.google.com"}
+        if host not in allowed:
+            return (
+                "URL Webhook không thuộc tên miền hợp lệ của Google Apps Script "
+                "(chỉ chấp nhận https://script.google.com/...)."
+            )
+        return None
+
     @classmethod
     async def post_to_webhook(
         cls,
@@ -279,20 +307,50 @@ class GoogleSheetsService:
         payload: Dict[str, Any],
         timeout_seconds: float = 25.0,
     ) -> Dict[str, Any]:
-        """POST JSON to a Google Apps Script Web App URL (handling Google's 302 echo redirect)."""
+        """POST JSON to a Google Apps Script Web App URL with strict SSRF host/redirect validation."""
+        from urllib.parse import urljoin
+
         url = (webhook_url or "").strip()
-        if not url:
-            return {"success": False, "message": "Chưa nhập đường dẫn Webhook Google Apps Script."}
-        if not url.startswith(("https://", "http://")):
-            return {"success": False, "message": "URL Webhook không hợp lệ (phải bắt đầu bằng https://)."}
+        validation_err = cls._validate_webhook_url(url, allow_redirect_host=False)
+        if validation_err:
+            return {"success": False, "message": validation_err}
 
         try:
             async with httpx.AsyncClient(
                 timeout=timeout_seconds,
-                follow_redirects=True,
+                follow_redirects=False,
                 headers={"Content-Type": "application/json"},
             ) as client:
                 resp = await client.post(url, json=payload)
+
+                # Safely follow Google Apps Script's 302 redirect ONLY to validated Google script hosts
+                hops = 0
+                while resp.status_code in (301, 302, 303, 307, 308) and hops < 3:
+                    loc = resp.headers.get("location")
+                    if not loc:
+                        break
+                    next_url = urljoin(str(resp.url), loc)
+                    if "accounts.google.com" in next_url:
+                        return {
+                            "success": False,
+                            "status_code": resp.status_code,
+                            "message": (
+                                "Google Apps Script yêu cầu đăng nhập hoặc URL không đúng dạng /exec. "
+                                "Hãy kiểm tra khi Deploy Web App mục 'Who has access' phải chọn 'Anyone (Bất kỳ ai)'!"
+                            ),
+                        }
+                    redir_err = cls._validate_webhook_url(next_url, allow_redirect_host=True)
+                    if redir_err:
+                        return {
+                            "success": False,
+                            "status_code": 400,
+                            "message": f"Chặn chuyển hướng Webhook tới đích không hợp lệ: {redir_err}",
+                        }
+                    hops += 1
+                    if resp.status_code in (307, 308):
+                        resp = await client.post(next_url, json=payload)
+                    else:
+                        resp = await client.get(next_url)
 
             body_text = (resp.text or "").strip()
             # Detect Google Sign-In redirect (Apps Script deployed with wrong access level)

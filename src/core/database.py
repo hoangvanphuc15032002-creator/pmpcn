@@ -105,7 +105,7 @@ def _sync_ensure_schema_columns(sync_conn) -> None:
             ("last_camera_scan_at", "TIMESTAMP"),
             ("last_scan_latency_ms", "INTEGER"),
             ("last_camera_error", "VARCHAR(500)"),
-            ("check_storage", "BOOLEAN NOT NULL DEFAULT 1"),
+            ("check_storage", "BOOLEAN NOT NULL DEFAULT TRUE"),
         ],
         "cameras": [
             ("vendor", "VARCHAR(100)"),

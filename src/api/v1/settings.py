@@ -144,9 +144,10 @@ async def get_telegram_settings(
     masked_token = (
         f"{raw_token[:6]}...{raw_token[-4:]}" if len(raw_token) > 12 else ("******" if raw_token else "")
     )
+    safe_cfg = {k: v for k, v in cfg.items() if k != "bot_token"}
 
     return {
-        **cfg,
+        **safe_cfg,
         "bot_token_masked": masked_token,
     }
 
@@ -185,11 +186,12 @@ async def update_telegram_settings(
     masked_token = (
         f"{raw_token[:6]}...{raw_token[-4:]}" if len(raw_token) > 12 else ("******" if raw_token else "")
     )
+    safe_updated = {k: v for k, v in updated.items() if k != "bot_token"}
     return {
         "success": True,
         "message": "Cấu hình Telegram & chu kỳ quét đã được cập nhật thành công!",
         "config": {
-            **updated,
+            **safe_updated,
             "bot_token_masked": masked_token,
         },
     }

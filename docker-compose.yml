@@ -46,6 +46,10 @@ services:
       - "8000:8000"
     env_file:
       - .env
+    environment:
+      TZ: ${TZ:-Asia/Ho_Chi_Minh}
+      ENABLE_EMBEDDED_POLLERS: ${ENABLE_EMBEDDED_POLLERS:-true}
+      TRUST_PROXY: ${TRUST_PROXY:-false}
     depends_on:
       db:
         condition: service_healthy
@@ -55,7 +59,10 @@ services:
     networks:
       - nvr_network
 
+  # Optional dedicated ARQ worker (opt-in via `ENABLE_EMBEDDED_POLLERS=false docker compose --profile worker up -d`
+  # to prevent duplicate polling when running single-node SOC with embedded pollers enabled on `web`).
   worker:
+    profiles: ["worker"]
     build:
       context: .
       dockerfile: Dockerfile
@@ -63,6 +70,8 @@ services:
     restart: unless-stopped
     env_file:
       - .env
+    environment:
+      TZ: ${TZ:-Asia/Ho_Chi_Minh}
     depends_on:
       db:
         condition: service_healthy

@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.config import settings
 from src.core.database import get_async_session
+from src.core.security import decrypt_secret, encrypt_secret
 from src.models.system_setting import SystemSetting
 
 logger = logging.getLogger(__name__)
@@ -41,6 +42,28 @@ _CACHE: Dict[str, str] = {}
 
 class SystemSettingsService:
     """Service to read and update dynamic system settings stored in the database."""
+
+    @classmethod
+    async def get_all_values(
+        cls,
+        db: Optional[AsyncSession] = None,
+    ) -> Dict[str, str]:
+        """Fetch all system settings in a single SELECT query (avoiding N+1 key lookups)."""
+        try:
+            if db is not None:
+                result = await db.execute(select(SystemSetting))
+                items = result.scalars().all()
+            else:
+                async with get_async_session() as session:
+                    result = await session.execute(select(SystemSetting))
+                    items = result.scalars().all()
+            values = {item.key: item.value for item in items}
+            _CACHE.clear()
+            _CACHE.update(values)
+            return values
+        except Exception as exc:
+            logger.warning("Could not read system_settings batch from DB: %s", exc)
+            return dict(_CACHE)
 
     @classmethod
     async def get_value(
@@ -85,7 +108,11 @@ class SystemSettingsService:
         description: Optional[str] = None,
         db: Optional[AsyncSession] = None,
     ) -> None:
-        """Create or update a setting value in the database and cache."""
+        """Create or update a setting value in the database and cache.
+
+        When an external AsyncSession `db` is supplied, changes are flushed (not committed)
+        so callers keep multi-key updates inside a single atomic request transaction.
+        """
         _CACHE[key] = value
         try:
             if db is not None:
@@ -99,7 +126,7 @@ class SystemSettingsService:
                 else:
                     item = SystemSetting(key=key, value=value, description=description)
                     db.add(item)
-                await db.commit()
+                await db.flush()
             else:
                 async with get_async_session() as session:
                     stmt = select(SystemSetting).where(SystemSetting.key == key)
@@ -112,59 +139,56 @@ class SystemSettingsService:
                     else:
                         item = SystemSetting(key=key, value=value, description=description)
                         session.add(item)
-                    await session.commit()
+                    await session.flush()
         except Exception as exc:
             logger.error("Failed to save setting '%s': %s", key, exc)
             raise
 
     @classmethod
     async def get_telegram_config(cls, db: Optional[AsyncSession] = None) -> Dict[str, Any]:
-        """Get consolidated Telegram configuration with fallback to settings.py/.env."""
-        bot_token = await cls.get_value(SETTING_TELEGRAM_BOT_TOKEN, db=db) or settings.TELEGRAM_BOT_TOKEN or ""
-        chat_id = await cls.get_value(SETTING_TELEGRAM_CHAT_ID, db=db) or settings.TELEGRAM_CHAT_ID or ""
-        enabled_str = await cls.get_value(SETTING_TELEGRAM_ENABLED, db=db)
+        """Get consolidated Telegram configuration in a single DB query with fallback to settings.py/.env."""
+        all_vals = await cls.get_all_values(db=db)
+
+        stored_token = all_vals.get(SETTING_TELEGRAM_BOT_TOKEN)
+        bot_token = decrypt_secret(stored_token) if stored_token else (settings.TELEGRAM_BOT_TOKEN or "")
+        chat_id = all_vals.get(SETTING_TELEGRAM_CHAT_ID) or settings.TELEGRAM_CHAT_ID or ""
+        enabled_str = all_vals.get(SETTING_TELEGRAM_ENABLED)
         enabled = (enabled_str.lower() == "true") if enabled_str is not None else settings.TELEGRAM_ENABLED
-        shift_alerts_str = await cls.get_value(SETTING_TELEGRAM_SHIFT_ALERTS, "true", db=db)
+        shift_alerts_str = all_vals.get(SETTING_TELEGRAM_SHIFT_ALERTS, "true")
         shift_alerts = shift_alerts_str.lower() == "true"
-        emergency_alerts_str = await cls.get_value(SETTING_TELEGRAM_EMERGENCY_ALERTS, "true", db=db)
+        emergency_alerts_str = all_vals.get(SETTING_TELEGRAM_EMERGENCY_ALERTS, "true")
         emergency_alerts = emergency_alerts_str.lower() == "true"
-        camera_alerts_str = await cls.get_value(SETTING_TELEGRAM_CAMERA_ALERTS, "true", db=db)
+        camera_alerts_str = all_vals.get(SETTING_TELEGRAM_CAMERA_ALERTS, "true")
         camera_alerts = camera_alerts_str.lower() == "true"
-        camera_poll_raw = await cls.get_value(
+        camera_poll_raw = all_vals.get(
             SETTING_CAMERA_POLL_INTERVAL,
             str(settings.CAMERA_POLL_INTERVAL_SECONDS),
-            db=db,
         )
         try:
             camera_poll_interval_seconds = max(15, min(3600, int(camera_poll_raw)))
         except Exception:
             camera_poll_interval_seconds = max(15, settings.CAMERA_POLL_INTERVAL_SECONDS)
 
-        nvr_poll_raw = await cls.get_value(
+        nvr_poll_raw = all_vals.get(
             SETTING_NVR_POLL_INTERVAL,
             str(settings.NVR_POLL_INTERVAL_MINUTES),
-            db=db,
         )
         try:
             nvr_poll_interval_minutes = max(1, min(60, int(nvr_poll_raw)))
         except Exception:
             nvr_poll_interval_minutes = max(1, settings.NVR_POLL_INTERVAL_MINUTES)
 
-        ui_refresh_raw = await cls.get_value(
-            SETTING_UI_REFRESH_INTERVAL,
-            "30",
-            db=db,
-        )
+        ui_refresh_raw = all_vals.get(SETTING_UI_REFRESH_INTERVAL, "30")
         try:
             ui_refresh_interval_seconds = max(10, min(300, int(ui_refresh_raw)))
         except Exception:
             ui_refresh_interval_seconds = 30
 
-        morning_start = await cls.get_value(SETTING_SHIFT_MORNING_START, "07:00", db=db)
-        afternoon_start = await cls.get_value(SETTING_SHIFT_AFTERNOON_START, "14:00", db=db)
+        morning_start = all_vals.get(SETTING_SHIFT_MORNING_START, "07:00")
+        afternoon_start = all_vals.get(SETTING_SHIFT_AFTERNOON_START, "14:00")
 
         # NVR custom burn rates
-        burn_rates_raw = await cls.get_value(SETTING_NVR_BURN_RATES, "{}", db=db)
+        burn_rates_raw = all_vals.get(SETTING_NVR_BURN_RATES, "{}")
         try:
             burn_rates = json.loads(burn_rates_raw)
         except Exception:
@@ -250,8 +274,13 @@ class SystemSettingsService:
         db: Optional[AsyncSession] = None,
     ) -> Dict[str, Any]:
         """Update Telegram and shift alert settings."""
-        if bot_token is not None:
-            await cls.set_value(SETTING_TELEGRAM_BOT_TOKEN, bot_token.strip(), "Telegram Bot API Token", db=db)
+        if bot_token is not None and bot_token.strip():
+            await cls.set_value(
+                SETTING_TELEGRAM_BOT_TOKEN,
+                encrypt_secret(bot_token.strip()),
+                "Telegram Bot API Token (Encrypted)",
+                db=db,
+            )
         if chat_id is not None:
             await cls.set_value(SETTING_TELEGRAM_CHAT_ID, chat_id.strip(), "Telegram Destination Chat or Group ID", db=db)
         if enabled is not None:
@@ -282,37 +311,40 @@ class SystemSettingsService:
 
     @classmethod
     async def get_google_sheets_config(cls, db: Optional[AsyncSession] = None) -> Dict[str, Any]:
-        """Get consolidated Google Sheets Apps Script Webhook configuration."""
+        """Get consolidated Google Sheets Apps Script Webhook configuration in a single DB query."""
         import secrets
 
-        enabled_str = await cls.get_value(SETTING_GSHEET_ENABLED, "false", db=db)
+        all_vals = await cls.get_all_values(db=db)
+
+        enabled_str = all_vals.get(SETTING_GSHEET_ENABLED, "false")
         enabled = (enabled_str or "false").lower() == "true"
 
-        secret_token = await cls.get_value(SETTING_GSHEET_SECRET_TOKEN, "", db=db) or ""
+        stored_secret = all_vals.get(SETTING_GSHEET_SECRET_TOKEN, "") or ""
+        secret_token = decrypt_secret(stored_secret) if stored_secret else ""
         if not secret_token:
             secret_token = secrets.token_urlsafe(18)
             try:
                 await cls.set_value(
                     SETTING_GSHEET_SECRET_TOKEN,
-                    secret_token,
-                    "Shared Secret Token for Google Apps Script Webhooks",
+                    encrypt_secret(secret_token),
+                    "Shared Secret Token for Google Apps Script Webhooks (Encrypted)",
                     db=db,
                 )
             except Exception:
                 pass
 
-        storage_enabled_str = await cls.get_value(SETTING_GSHEET_STORAGE_ENABLED, "true", db=db)
+        storage_enabled_str = all_vals.get(SETTING_GSHEET_STORAGE_ENABLED, "true")
         storage_enabled = (storage_enabled_str or "true").lower() == "true"
-        storage_url = (await cls.get_value(SETTING_GSHEET_STORAGE_WEBHOOK_URL, "", db=db) or "").strip()
+        storage_url = (all_vals.get(SETTING_GSHEET_STORAGE_WEBHOOK_URL, "") or "").strip()
 
-        camera_enabled_str = await cls.get_value(SETTING_GSHEET_CAMERA_ENABLED, "true", db=db)
+        camera_enabled_str = all_vals.get(SETTING_GSHEET_CAMERA_ENABLED, "true")
         camera_enabled = (camera_enabled_str or "true").lower() == "true"
-        camera_url = (await cls.get_value(SETTING_GSHEET_CAMERA_WEBHOOK_URL, "", db=db) or "").strip()
+        camera_url = (all_vals.get(SETTING_GSHEET_CAMERA_WEBHOOK_URL, "") or "").strip()
 
-        per_drive_str = await cls.get_value(SETTING_GSHEET_PER_DRIVE_MULTILINE, "true", db=db)
+        per_drive_str = all_vals.get(SETTING_GSHEET_PER_DRIVE_MULTILINE, "true")
         per_drive_multiline = (per_drive_str or "true").lower() == "true"
 
-        col_map_raw = await cls.get_value(SETTING_GSHEET_COLUMN_MAP, "{}", db=db) or "{}"
+        col_map_raw = all_vals.get(SETTING_GSHEET_COLUMN_MAP, "{}") or "{}"
         try:
             column_map = json.loads(col_map_raw)
             if not isinstance(column_map, dict):
@@ -320,7 +352,7 @@ class SystemSettingsService:
         except Exception:
             column_map = {}
 
-        last_sync_raw = await cls.get_value(SETTING_GSHEET_LAST_SYNC, "", db=db) or ""
+        last_sync_raw = all_vals.get(SETTING_GSHEET_LAST_SYNC, "") or ""
         last_sync: Optional[Dict[str, Any]] = None
         if last_sync_raw:
             try:
@@ -370,8 +402,8 @@ class SystemSettingsService:
         if secret_token is not None and secret_token.strip():
             await cls.set_value(
                 SETTING_GSHEET_SECRET_TOKEN,
-                secret_token.strip(),
-                "Shared Secret Token for Google Apps Script Webhooks",
+                encrypt_secret(secret_token.strip()),
+                "Shared Secret Token for Google Apps Script Webhooks (Encrypted)",
                 db=db,
             )
         if storage_enabled is not None:

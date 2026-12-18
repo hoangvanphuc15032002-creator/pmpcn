@@ -105,7 +105,7 @@ function renderUsersTable(users) {
 
         const isSelf = AppState.currentUser && AppState.currentUser.id === u.id;
         const deleteBtn = !isSelf
-            ? `<button type="button" onclick="deleteUser(${u.id}, '${escapeHtml(u.username)}')" class="btn btn-danger btn-sm"><i class="ph ph-trash text-sm"></i><span>Xóa</span></button>`
+            ? `<button type="button" data-user-id="${u.id}" data-username="${escapeHtml(u.username)}" onclick="deleteUser(Number(this.dataset.userId), this.dataset.username)" class="btn btn-danger btn-sm"><i class="ph ph-trash text-sm"></i><span>Xóa</span></button>`
             : `<span class="text-caption font-mono">Tài khoản hiện tại</span>`;
 
         return `

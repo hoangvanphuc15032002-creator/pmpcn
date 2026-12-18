@@ -4,11 +4,12 @@
 
 const NvrPageState = {
     page: 1,
-    pageSize: 10,
+    pageSize: 12,
     total: 0,
     totalPages: 1,
     items: [],
     searchTimer: null,
+    activeDetailNvrId: null,
 };
 
 async function loadNvrsList(showLoading = true, resetPage = false) {
@@ -51,13 +52,25 @@ async function loadNvrsList(showLoading = true, resetPage = false) {
         }
 
         renderNvrsList(items);
+
+        // Live-refresh floating Detail Modal if currently open
+        if (NvrPageState.activeDetailNvrId) {
+            const refreshed = items.find(n => n.id === NvrPageState.activeDetailNvrId)
+                || (AppState.nvrs || []).find(n => n.id === NvrPageState.activeDetailNvrId);
+            if (refreshed) {
+                renderNvrDetailModal(refreshed);
+            } else {
+                closeNvrDetailModal();
+            }
+        }
+
         renderPaginationBar('nvrsPaginationBar', {
             page: NvrPageState.page,
             pageSize: NvrPageState.pageSize,
             total: NvrPageState.total,
             totalPages: NvrPageState.totalPages,
             itemLabel: 'đầu ghi NVR',
-            pageSizeOptions: [6, 10, 20, 50],
+            pageSizeOptions: [9, 12, 24, 50],
             onPageChange: (nextPage) => {
                 NvrPageState.page = nextPage;
                 loadNvrsList(false, false);
@@ -88,15 +101,63 @@ function filterNvrsList() {
     }, 250);
 }
 
+function _getNvrStatusVisual(nvr) {
+    const checkStorageEnabled = nvr.check_storage !== false;
+    const storagePermErr = checkStorageEnabled
+        ? (nvr.storage_error || (
+            Array.isArray(nvr.hdd_status)
+                ? (nvr.hdd_status.find(d => d && d.permission_denied)?.error_message || null)
+                : null
+        ))
+        : null;
+
+    let rackStateCls = 'rack-online';
+    let statusBadge = `<span class="badge badge-online"><span class="status-dot online"></span>ONLINE</span>`;
+    if (nvr.status === 'OFFLINE') {
+        rackStateCls = 'rack-offline';
+        statusBadge = `<span class="badge badge-offline"><span class="status-dot offline"></span>OFFLINE</span>`;
+    } else if (storagePermErr) {
+        rackStateCls = 'rack-warning';
+        statusBadge = `<span class="badge badge-warning" title="${escapeHtml(storagePermErr)}"><span class="status-dot warning"></span>HTTP 403</span>`;
+    } else if (nvr.status === 'WARNING') {
+        rackStateCls = 'rack-warning';
+        statusBadge = `<span class="badge badge-warning"><span class="status-dot warning"></span>WARNING</span>`;
+    } else if (nvr.status === 'ERROR') {
+        rackStateCls = 'rack-error';
+        statusBadge = `<span class="badge badge-offline"><span class="status-dot offline"></span>HDD ERROR</span>`;
+    }
+    return { checkStorageEnabled, storagePermErr, rackStateCls, statusBadge };
+}
+
+function _summarizeNvrDrives(nvr) {
+    const drives = Array.isArray(nvr.hdd_status)
+        ? nvr.hdd_status.filter(d => d && !d.permission_denied && Number(d.total_bytes || 0) > 0)
+        : [];
+    let totalBytes = 0;
+    let usedBytes = 0;
+    let hasErr = false;
+    drives.forEach(d => {
+        totalBytes += Number(d.total_bytes || 0);
+        usedBytes += Number(d.used_bytes || 0);
+        if (d.is_error) hasErr = true;
+    });
+    const freeBytes = Math.max(0, totalBytes - usedBytes);
+    const totalG = totalBytes > 0 ? Math.round(totalBytes / (1024 ** 3)) : 0;
+    const freeG = totalBytes > 0 ? Math.round(freeBytes / (1024 ** 3)) : 0;
+    const pctUsed = totalBytes > 0 ? Math.min(100, Math.round((usedBytes / totalBytes) * 1000) / 10) : 0;
+    const pctFree = totalBytes > 0 ? Math.max(0, Math.round((100 - pctUsed) * 10) / 10) : 0;
+    return { count: drives.length, totalBytes, freeBytes, totalG, freeG, pctUsed, pctFree, hasErr };
+}
+
 function renderNvrsList(nvrs = NvrPageState.items) {
     const container = document.getElementById('nvrsGridContainer');
     if (!container) return;
 
     if (!nvrs || nvrs.length === 0) {
         container.innerHTML = `
-            <div class="col-span-full glass-card rounded-xl p-12 text-center text-slate-400">
-                <i class="ph ph-video-camera-slash text-4xl mb-3 ink-muted block"></i>
-                <p class="text-sm font-medium">Không tìm thấy thiết bị NVR nào phù hợp</p>
+            <div class="col-span-full surface-panel p-12 text-center ink-muted">
+                <i class="ph ph-video-camera-slash text-4xl mb-3 block opacity-70"></i>
+                <p class="text-sm font-medium ink-secondary">Không tìm thấy thiết bị NVR nào phù hợp</p>
                 ${hasRole([ROLES.SUPER_ADMIN, ROLES.ADMIN]) ? `
                     <button onclick="openNvrModal()" class="btn btn-primary mt-4">
                         <i class="ph ph-plus text-base"></i><span>Thêm NVR Mới</span>
@@ -107,158 +168,323 @@ function renderNvrsList(nvrs = NvrPageState.items) {
         return;
     }
 
-    container.innerHTML = nvrs.map(nvr => {
-        const checkStorageEnabled = nvr.check_storage !== false;
-        const storagePermErr = checkStorageEnabled
-            ? (nvr.storage_error || (
-                Array.isArray(nvr.hdd_status)
-                    ? (nvr.hdd_status.find(d => d && d.permission_denied)?.error_message || null)
-                    : null
-            ))
-            : null;
+    const isAdmin = hasRole([ROLES.SUPER_ADMIN, ROLES.ADMIN]);
 
-        // Rack Unit Card Left Accent State
-        let rackStateCls = 'rack-online';
-        let statusBadge = `<span class="badge badge-online"><span class="status-dot online"></span>ONLINE</span>`;
-        if (nvr.status === 'OFFLINE') {
-            rackStateCls = 'rack-offline';
-            statusBadge = `<span class="badge badge-offline"><span class="status-dot offline"></span>OFFLINE</span>`;
+    container.innerHTML = nvrs.map(nvr => {
+        const { checkStorageEnabled, storagePermErr, rackStateCls, statusBadge } = _getNvrStatusVisual(nvr);
+        const drv = _summarizeNvrDrives(nvr);
+
+        const offCnt = Array.isArray(nvr.offline_channels) ? nvr.offline_channels.length : 0;
+        const cfgCnt = Number(nvr.channel_count) || 0;
+        const onCnt = Math.max(0, cfgCnt - offCnt);
+        const totalSlots = Number(nvr.total_channels) || 32;
+
+        // Compact 1-block Storage Summary (uniform height across all cards)
+        let compactStorageHtml = '';
+        if (!checkStorageEnabled) {
+            compactStorageHtml = `
+                <div class="surface-subtle rounded-md px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                    <span class="ink-secondary flex items-center gap-1.5 truncate">
+                        <i class="ph ph-video-camera ink-brand text-sm flex-shrink-0"></i>
+                        <span class="truncate">Chỉ giám sát Camera</span>
+                    </span>
+                    <span class="badge badge-info text-[11px] py-0.5 px-1.5 flex-shrink-0">Bỏ qua HDD</span>
+                </div>
+            `;
         } else if (storagePermErr) {
-            rackStateCls = 'rack-warning';
-            statusBadge = `<span class="badge badge-warning" title="${escapeHtml(storagePermErr)}"><span class="status-dot warning"></span>HTTP 403</span>`;
-        } else if (nvr.status === 'WARNING') {
-            rackStateCls = 'rack-warning';
-            statusBadge = `<span class="badge badge-warning"><span class="status-dot warning"></span>WARNING</span>`;
-        } else if (nvr.status === 'ERROR') {
-            rackStateCls = 'rack-error';
-            statusBadge = `<span class="badge badge-offline"><span class="status-dot offline"></span>HDD ERROR</span>`;
+            compactStorageHtml = `
+                <div class="status-box-warning rounded-md px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                    <span class="flex items-center gap-1.5 truncate font-medium">
+                        <i class="ph ph-lock text-sm flex-shrink-0"></i>
+                        <span class="truncate">Thiếu quyền đọc HDD (HTTP 403)</span>
+                    </span>
+                </div>
+            `;
+        } else if (drv.count > 0) {
+            const barColor = drv.pctFree < 10
+                ? '#fb7185'
+                : (drv.pctFree < 20 ? '#fb923c' : (drv.pctFree < 40 ? '#facc15' : (drv.pctFree < 70 ? '#818cf8' : '#38bdf8')));
+            compactStorageHtml = `
+                <div class="surface-subtle rounded-md px-3 py-2 space-y-1.5">
+                    <div class="flex items-center justify-between gap-2 text-xs">
+                        <span class="ink-secondary flex items-center gap-1.5 truncate">
+                            <i class="ph ph-hard-drives ink-brand text-sm flex-shrink-0"></i>
+                            <span class="font-medium">${drv.count} ổ cứng</span>
+                            ${drv.hasErr ? '<span class="badge badge-offline text-[10px] py-0 px-1">Lỗi</span>' : ''}
+                        </span>
+                        <span class="font-mono whitespace-nowrap">
+                            <strong class="ink-primary">${drv.freeG.toLocaleString('vi-VN')}G</strong>
+                            <span class="ink-muted">/${drv.totalG.toLocaleString('vi-VN')}G</span>
+                            <span class="ink-brand font-semibold ml-1">(${drv.pctFree}%)</span>
+                        </span>
+                    </div>
+                    <div class="w-full rounded-full h-1.5 overflow-hidden" style="background-color: var(--border-default);">
+                        <div class="h-1.5 rounded-full transition-all duration-300" style="width: ${drv.pctUsed}%; background-color: ${barColor};"></div>
+                    </div>
+                </div>
+            `;
+        } else {
+            compactStorageHtml = `
+                <div class="surface-subtle rounded-md px-3 py-2 flex items-center justify-between gap-2 text-xs ink-muted">
+                    <span class="flex items-center gap-1.5 truncate">
+                        <i class="ph ph-hard-drive text-sm flex-shrink-0"></i>
+                        <span class="truncate">Chưa nhận diện ổ cứng</span>
+                    </span>
+                    <span class="font-mono">--</span>
+                </div>
+            `;
         }
 
-        // Dahua HDD Manager (Local Store) Table
-        let hddContentHtml = '';
-        if (!checkStorageEnabled) {
-            hddContentHtml = `
-                <div class="dahua-store-panel p-4 flex flex-wrap items-center justify-between gap-3">
-                    <div class="flex items-start gap-2.5 min-w-0">
-                        <i class="ph ph-arrows-clockwise ink-brand text-lg flex-shrink-0 mt-0.5"></i>
-                        <div class="min-w-0">
-                            <div class="text-sm font-semibold ink-primary">Không kiểm tra dung lượng ổ cứng</div>
-                            <p class="text-[13px] ink-secondary mt-0.5 leading-relaxed">
-                                Đầu ghi đang ở chế độ chỉ giám sát Camera (bỏ qua quét HDD, cảnh báo treo ổ &amp; báo cáo ca trực).
-                            </p>
+        // Compact 1-line Camera Summary
+        const camBoxCls = (offCnt > 0 || nvr.last_camera_error) ? 'status-box-error' : 'surface-subtle';
+        const compactCamHtml = `
+            <div class="${camBoxCls} rounded-md px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                <div class="flex items-center gap-2 font-mono min-w-0 truncate">
+                    <i class="ph ph-video-camera ${offCnt > 0 ? 'ink-error' : 'ink-online'} text-sm flex-shrink-0"></i>
+                    <span class="ink-online font-bold">${onCnt} On</span>
+                    <span class="${offCnt > 0 ? 'ink-error font-bold' : 'ink-muted'}">${offCnt} Off</span>
+                    <span class="ink-muted">/ ${totalSlots}</span>
+                </div>
+                <button type="button" onclick="openCameraMonitorForNvr(${nvr.id}, 'configured')"
+                    class="ink-brand hover:underline font-medium flex-shrink-0 inline-flex items-center gap-0.5">
+                    <span>Ma trận</span>
+                    <i class="ph ph-arrow-right text-xs"></i>
+                </button>
+            </div>
+        `;
+
+        return `
+            <article class="rack-unit-card ${rackStateCls} p-4 pl-5 flex flex-col justify-between gap-3">
+                <!-- 1. Compact Header -->
+                <div class="flex items-start justify-between gap-2.5">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <button type="button" onclick="openNvrDetailModal(${nvr.id})"
+                                class="font-display text-[16px] font-bold ink-primary hover:underline text-left truncate"
+                                title="Mở chi tiết thiết bị">
+                                ${escapeHtml(nvr.name)}
+                            </button>
+                            ${!checkStorageEnabled ? `<span class="badge badge-info text-[10.5px] py-0.5 px-1.5">Chỉ Cam</span>` : ''}
+                            ${nvr.used_protocol ? `<span class="badge badge-neutral font-mono text-[10.5px] py-0.5 px-1.5">${escapeHtml(nvr.used_protocol)}</span>` : ''}
                         </div>
+                        <p class="text-xs ink-muted font-mono mt-0.5 truncate" title="${escapeHtml(nvr.scheme || 'http')}://${escapeHtml(nvr.ip)}:${nvr.port}${nvr.location ? ' · ' + escapeHtml(nvr.location) : ''}">
+                            ${escapeHtml(nvr.ip)}:${nvr.port}${nvr.location ? ` · <span class="font-sans">${escapeHtml(nvr.location)}</span>` : ''}
+                        </p>
                     </div>
-                    ${hasRole([ROLES.SUPER_ADMIN, ROLES.ADMIN]) ? `
-                        <button type="button" onclick="toggleNvrCheckStorage(${nvr.id}, true)" id="btnToggleStorage-${nvr.id}" class="btn btn-secondary btn-sm flex-shrink-0" title="Bật lại kiểm tra dung lượng ổ cứng cho đầu ghi này">
-                            <i class="ph ph-hard-drives text-base ink-brand"></i><span>Bật kiểm tra HDD</span>
-                        </button>
+                    <div class="flex-shrink-0">${statusBadge}</div>
+                </div>
+
+                <!-- 2. Compact Telemetry (Camera + Storage) -->
+                <div class="space-y-2">
+                    ${compactCamHtml}
+                    ${compactStorageHtml}
+                </div>
+
+                <!-- 3. Clean Action Footer -->
+                <div class="pt-2.5 section-divider flex items-center justify-between gap-2">
+                    <button type="button" onclick="openNvrDetailModal(${nvr.id})" class="btn btn-primary btn-sm">
+                        <i class="ph ph-info text-base"></i>
+                        <span>Chi tiết</span>
+                    </button>
+
+                    <div class="flex items-center gap-1.5">
+                        ${isAdmin ? `
+                            <button type="button" onclick="triggerNvrPoll(${nvr.id}, this)" id="btnPoll-${nvr.id}" class="btn btn-secondary btn-sm px-2.5" title="${checkStorageEnabled ? 'Quét camera & dung lượng ổ cứng ngay' : 'Quét camera ngay'}">
+                                <i class="ph ph-arrows-clockwise text-base"></i>
+                                <span class="hidden sm:inline">Quét</span>
+                            </button>
+                            <button type="button" onclick="openNvrModal(${nvr.id})" class="btn btn-secondary btn-sm px-2.5" title="Chỉnh sửa cấu hình">
+                                <i class="ph ph-pencil-simple text-base"></i>
+                                <span class="hidden sm:inline">Sửa</span>
+                            </button>
+                        ` : `
+                            <span class="text-[11px] ink-muted font-mono truncate">${formatDate(nvr.last_polled_at)}</span>
+                        `}
+                    </div>
+                </div>
+            </article>
+        `;
+    }).join('');
+}
+
+function openNvrDetailModal(nvrId) {
+    const nvr = (NvrPageState.items || []).find(n => n.id === nvrId)
+        || (AppState.nvrs || []).find(n => n.id === nvrId);
+    if (!nvr) {
+        showToast('Không tìm thấy thông tin thiết bị NVR.', 'warning');
+        return;
+    }
+
+    const modal = document.getElementById('modalNvrDetail');
+    if (!modal) {
+        showToast('Không tìm thấy cửa sổ chi tiết. Vui lòng nhấn Ctrl + F5.', 'error');
+        return;
+    }
+
+    NvrPageState.activeDetailNvrId = nvr.id;
+    renderNvrDetailModal(nvr);
+    modal.classList.remove('hidden');
+}
+
+function closeNvrDetailModal() {
+    NvrPageState.activeDetailNvrId = null;
+    const modal = document.getElementById('modalNvrDetail');
+    if (modal) modal.classList.add('hidden');
+}
+
+function renderNvrDetailModal(nvr) {
+    const { checkStorageEnabled, storagePermErr, statusBadge } = _getNvrStatusVisual(nvr);
+    const isAdmin = hasRole([ROLES.SUPER_ADMIN, ROLES.ADMIN]);
+
+    const titleEl = document.getElementById('nvrDetailTitle');
+    const idBadgeEl = document.getElementById('nvrDetailIdBadge');
+    const statusBadgeEl = document.getElementById('nvrDetailStatusBadge');
+    const extraBadgesEl = document.getElementById('nvrDetailExtraBadges');
+    const subtitleEl = document.getElementById('nvrDetailSubtitle');
+    const bodyEl = document.getElementById('nvrDetailBody');
+    const footerLeftEl = document.getElementById('nvrDetailFooterLeft');
+    const footerRightEl = document.getElementById('nvrDetailFooterRight');
+
+    if (titleEl) titleEl.textContent = nvr.name;
+    if (idBadgeEl) idBadgeEl.textContent = `#${nvr.id}`;
+    if (statusBadgeEl) statusBadgeEl.innerHTML = statusBadge;
+    if (extraBadgesEl) {
+        extraBadgesEl.innerHTML = `
+            ${!checkStorageEnabled ? `<span class="badge badge-info text-xs"><i class="ph ph-video-camera text-xs"></i>Chỉ giám sát Cam</span>` : ''}
+            ${nvr.used_protocol ? `<span class="badge badge-online font-mono text-xs">${escapeHtml(nvr.used_protocol)}</span>` : ''}
+            ${nvr.model ? `<span class="badge badge-neutral font-mono text-xs">${escapeHtml(nvr.model)}</span>` : ''}
+        `;
+    }
+    if (subtitleEl) {
+        subtitleEl.innerHTML = `<i class="ph ph-map-pin ink-muted mr-1"></i>${escapeHtml(nvr.location || 'Chưa thiết lập vị trí')} &middot; <span class="font-mono text-xs">Cập nhật: ${formatDate(nvr.last_polled_at)}</span>`;
+    }
+
+    // Build full Dahua Local Store Table (same full detail, now cleanly housed inside the floating modal)
+    let hddContentHtml = '';
+    if (!checkStorageEnabled) {
+        hddContentHtml = `
+            <div class="dahua-store-panel p-4 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-start gap-2.5 min-w-0">
+                    <i class="ph ph-arrows-clockwise ink-brand text-lg flex-shrink-0 mt-0.5"></i>
+                    <div class="min-w-0">
+                        <div class="text-sm font-semibold ink-primary">Không kiểm tra dung lượng ổ cứng</div>
+                        <p class="text-[13px] ink-secondary mt-0.5 leading-relaxed">
+                            Đầu ghi đang ở chế độ chỉ giám sát Camera (bỏ qua quét HDD, cảnh báo treo ổ, báo cáo ca trực &amp; xuất báo cáo ổ ghi).
+                        </p>
+                    </div>
+                </div>
+                ${isAdmin ? `
+                    <button type="button" onclick="toggleNvrCheckStorage(${nvr.id}, true)" id="btnToggleStorage-${nvr.id}" class="btn btn-secondary btn-sm flex-shrink-0">
+                        <i class="ph ph-hard-drives text-base ink-brand"></i><span>Bật kiểm tra HDD</span>
+                    </button>
+                ` : ''}
+            </div>
+        `;
+    } else if (storagePermErr) {
+        hddContentHtml = `
+            <div class="p-4 rounded-md status-box-warning space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-sm font-semibold flex items-center gap-2">
+                        <i class="ph ph-lock text-base"></i>
+                        <span>${escapeHtml(storagePermErr)}</span>
+                    </span>
+                    ${isAdmin ? `
+                        <div class="flex items-center gap-2 flex-shrink-0">
+                            <button type="button" onclick="toggleNvrCheckStorage(${nvr.id}, false)" id="btnToggleStorage-${nvr.id}" class="btn btn-secondary btn-sm py-1 min-h-[30px] text-xs">
+                                <i class="ph ph-eye-slash text-sm"></i><span>Tắt KT ổ cứng</span>
+                            </button>
+                            <button type="button" onclick="debugStorage(${nvr.id})" class="btn btn-secondary btn-sm py-1 min-h-[30px] text-xs">
+                                <i class="ph ph-stethoscope text-sm ink-brand"></i><span>Chẩn đoán</span>
+                            </button>
+                        </div>
                     ` : ''}
                 </div>
-            `;
-        } else if (storagePermErr) {
-            hddContentHtml = `
-                <div class="p-4 rounded-md status-box-warning space-y-2">
-                    <div class="flex items-center justify-between gap-2">
-                        <span class="text-sm font-semibold flex items-center gap-2">
-                            <i class="ph ph-lock text-base"></i>
-                            <span>${escapeHtml(storagePermErr)}</span>
-                        </span>
-                        ${hasRole([ROLES.SUPER_ADMIN, ROLES.ADMIN]) ? `
-                            <div class="flex items-center gap-2 flex-shrink-0">
-                                <button type="button" onclick="toggleNvrCheckStorage(${nvr.id}, false)" id="btnToggleStorage-${nvr.id}" class="btn btn-secondary btn-sm py-1 min-h-[30px] text-xs" title="Chuyển sang chế độ chỉ giám sát Camera">
-                                    <i class="ph ph-eye-slash text-sm"></i><span>Tắt KT ổ cứng</span>
-                                </button>
-                                <button type="button" onclick="debugStorage(${nvr.id})" class="btn btn-secondary btn-sm py-1 min-h-[30px] text-xs">
-                                    <i class="ph ph-stethoscope text-sm ink-brand"></i><span>Chẩn đoán</span>
-                                </button>
-                            </div>
-                        ` : ''}
-                    </div>
-                    <p class="text-[13px] leading-relaxed">
-                        Tài khoản <code class="font-semibold">${escapeHtml(nvr.username)}</code> trên đầu ghi bị từ chối quyền đọc HDD (<code>Authority:check failure</code>). Hãy cấp quyền <strong>Store Management</strong> hoặc đổi sang tài khoản Admin để xem dung lượng thật.
-                    </p>
-                </div>
-            `;
-        } else if (Array.isArray(nvr.hdd_status) && nvr.hdd_status.length > 0) {
-            const rows = nvr.hdd_status.map((d, idx) => {
-                const info = parseDahuaDrive(d, idx);
-                const statusBadge = info.isErr
-                    ? `<span class="badge badge-offline"><i class="ph ph-warning-circle text-sm"></i>${escapeHtml(info.statusText)}</span>`
-                    : `<span class="badge badge-online"><i class="ph ph-check-circle text-sm"></i>${escapeHtml(info.statusText)}</span>`;
+                <p class="text-[13px] leading-relaxed">
+                    Tài khoản <code class="font-semibold">${escapeHtml(nvr.username)}</code> trên đầu ghi bị từ chối quyền đọc HDD (<code>Authority:check failure</code>). Hãy cấp quyền <strong>Store Management</strong> hoặc đổi sang tài khoản Admin để xem dung lượng thật.
+                </p>
+            </div>
+        `;
+    } else if (Array.isArray(nvr.hdd_status) && nvr.hdd_status.length > 0) {
+        const rows = nvr.hdd_status.map((d, idx) => {
+            const info = parseDahuaDrive(d, idx);
+            const drvBadge = info.isErr
+                ? `<span class="badge badge-offline"><i class="ph ph-warning-circle text-sm"></i>${escapeHtml(info.statusText)}</span>`
+                : `<span class="badge badge-online"><i class="ph ph-check-circle text-sm"></i>${escapeHtml(info.statusText)}</span>`;
 
-                const barColor = info.pctUsed >= 90 ? 'var(--status-error)' : (info.pctUsed >= 80 ? 'var(--status-warning)' : 'var(--brand-primary)');
+            const barColor = info.pctUsed >= 90 ? 'var(--status-error)' : (info.pctUsed >= 80 ? 'var(--status-warning)' : 'var(--brand-primary)');
 
-                let partsHtml = '';
-                const toggleId = `part-nvr-${nvr.id}-${idx}`;
-                if (info.partitions.length > 0) {
-                    const partRows = info.partitions.map((p, pIdx) => {
-                        const pTotG = (Number(p.total_bytes || 0) / (1024 ** 3)).toFixed(2);
-                        const pFreeG = (Number(p.free_bytes || 0) / (1024 ** 3)).toFixed(2);
-                        return `
-                            <div class="flex items-center justify-between text-xs py-1.5 px-2.5 rounded surface-subtle font-mono">
-                                <span class="ink-secondary">${escapeHtml(p.path || `p${pIdx}`)}</span>
-                                <span>Trống: <strong class="ink-online">${pFreeG}G</strong> / ${pTotG}G</span>
-                            </div>
-                        `;
-                    }).join('');
-
-                    partsHtml = `
-                        <div class="mt-2 pt-2 border-t" style="border-color: var(--border-default);">
-                            <button onclick="toggleCollapse('${toggleId}')" type="button" class="text-xs ink-brand hover:underline font-medium flex items-center justify-between w-full">
-                                <span>Chi tiết ${info.partitions.length} phân vùng</span>
-                                <i class="ph ph-caret-down text-xs transition-transform" id="icon-${toggleId}"></i>
-                            </button>
-                            <div id="${toggleId}" class="hidden space-y-1.5 mt-2">${partRows}</div>
+            let partsHtml = '';
+            const toggleId = `detail-part-nvr-${nvr.id}-${idx}`;
+            if (info.partitions.length > 0) {
+                const partRows = info.partitions.map((p, pIdx) => {
+                    const pTotG = (Number(p.total_bytes || 0) / (1024 ** 3)).toFixed(2);
+                    const pFreeG = (Number(p.free_bytes || 0) / (1024 ** 3)).toFixed(2);
+                    return `
+                        <div class="flex items-center justify-between text-xs py-1.5 px-2.5 rounded surface-subtle font-mono">
+                            <span class="ink-secondary">${escapeHtml(p.path || `p${pIdx}`)}</span>
+                            <span>Trống: <strong class="ink-online">${pFreeG}G</strong> / ${pTotG}G</span>
                         </div>
                     `;
-                }
+                }).join('');
 
-                return `
-                    <tr>
-                        <td class="font-semibold ink-primary">
-                            <div class="flex items-center gap-2">
-                                <i class="ph ph-hard-drive ink-brand text-base"></i>
-                                <span class="font-bold">${escapeHtml(info.devName)}</span>
-                                <span class="text-xs ink-muted font-mono">(${escapeHtml(info.path)})</span>
-                            </div>
-                        </td>
-                        <td><span class="badge badge-neutral font-mono">${escapeHtml(info.op)}</span></td>
-                        <td>${statusBadge}</td>
-                        <td class="space-metric">${escapeHtml(info.freeTotalSpace)}</td>
-                    </tr>
-                    <tr>
-                        <td colspan="4" class="p-3" style="background-color: var(--bg-subtle);">
-                            <div class="w-full rounded-full h-2 overflow-hidden" style="background-color: var(--border-default);">
-                                <div class="h-2 rounded-full transition-all duration-500" style="width: ${info.pctUsed}%; background-color: ${barColor};"></div>
-                            </div>
-                            <div class="flex items-center justify-between text-xs ink-secondary font-mono mt-1.5">
-                                <span>Đã dùng: <strong class="ink-primary">${info.usedG}G</strong> (${info.pctUsed}%)</span>
-                                <span>Còn trống: <strong class="ink-online">${info.freeG}G</strong></span>
-                            </div>
-                            ${partsHtml}
-                        </td>
-                    </tr>
-                `;
-            }).join('');
-
-            hddContentHtml = `
-                <div class="dahua-store-panel">
-                    <div class="dahua-store-header">
-                        <span class="text-[13px] font-semibold ink-primary flex items-center gap-2">
-                            <i class="ph ph-database ink-brand text-base"></i>
-                            <span>Quản lý ổ cứng (Local Store)</span>
-                        </span>
-                        ${hasRole([ROLES.SUPER_ADMIN, ROLES.ADMIN]) ? `
-                            <div class="flex items-center gap-3">
-                                <button type="button" onclick="toggleNvrCheckStorage(${nvr.id}, false)" id="btnToggleStorage-${nvr.id}" class="text-[13px] ink-secondary hover:ink-primary hover:underline font-medium flex items-center gap-1" title="Chuyển sang chế độ chỉ giám sát Camera (bỏ qua kiểm tra ổ cứng)">
-                                    <i class="ph ph-eye-slash text-sm"></i><span>Tắt KT ổ cứng</span>
-                                </button>
-                                <button type="button" onclick="debugStorage(${nvr.id})" class="text-[13px] ink-brand hover:underline font-medium flex items-center gap-1">
-                                    <i class="ph ph-stethoscope text-sm"></i><span>Chẩn đoán</span>
-                                </button>
-                            </div>
-                        ` : ''}
+                partsHtml = `
+                    <div class="mt-2 pt-2 border-t" style="border-color: var(--border-default);">
+                        <button onclick="toggleCollapse('${toggleId}')" type="button" class="text-xs ink-brand hover:underline font-medium flex items-center justify-between w-full">
+                            <span>Chi tiết ${info.partitions.length} phân vùng</span>
+                            <i class="ph ph-caret-down text-xs transition-transform" id="icon-${toggleId}"></i>
+                        </button>
+                        <div id="${toggleId}" class="hidden space-y-1.5 mt-2">${partRows}</div>
                     </div>
+                `;
+            }
+
+            return `
+                <tr>
+                    <td class="font-semibold ink-primary">
+                        <div class="flex items-center gap-2">
+                            <i class="ph ph-hard-drive ink-brand text-base"></i>
+                            <span class="font-bold">${escapeHtml(info.devName)}</span>
+                            <span class="text-xs ink-muted font-mono">(${escapeHtml(info.path)})</span>
+                        </div>
+                    </td>
+                    <td><span class="badge badge-neutral font-mono">${escapeHtml(info.op)}</span></td>
+                    <td>${drvBadge}</td>
+                    <td class="space-metric">${escapeHtml(info.freeTotalSpace)}</td>
+                </tr>
+                <tr>
+                    <td colspan="4" class="p-3" style="background-color: var(--bg-subtle);">
+                        <div class="w-full rounded-full h-2 overflow-hidden" style="background-color: var(--border-default);">
+                            <div class="h-2 rounded-full transition-all duration-500" style="width: ${info.pctUsed}%; background-color: ${barColor};"></div>
+                        </div>
+                        <div class="flex items-center justify-between text-xs ink-secondary font-mono mt-1.5">
+                            <span>Đã dùng: <strong class="ink-primary">${info.usedG}G</strong> (${info.pctUsed}%)</span>
+                            <span>Còn trống: <strong class="ink-online">${info.freeG}G</strong></span>
+                        </div>
+                        ${partsHtml}
+                    </td>
+                </tr>
+            `;
+        }).join('');
+
+        hddContentHtml = `
+            <div class="dahua-store-panel">
+                <div class="dahua-store-header">
+                    <span class="text-[13px] font-semibold ink-primary flex items-center gap-2">
+                        <i class="ph ph-database ink-brand text-base"></i>
+                        <span>Quản lý ổ cứng (Local Store · ${nvr.hdd_status.length} ổ)</span>
+                    </span>
+                    ${isAdmin ? `
+                        <div class="flex items-center gap-3">
+                            <button type="button" onclick="toggleNvrCheckStorage(${nvr.id}, false)" id="btnToggleStorage-${nvr.id}" class="text-[13px] ink-secondary hover:ink-primary hover:underline font-medium flex items-center gap-1" title="Chuyển sang chế độ chỉ giám sát Camera">
+                                <i class="ph ph-eye-slash text-sm"></i><span>Tắt KT ổ cứng</span>
+                            </button>
+                            <button type="button" onclick="debugStorage(${nvr.id})" class="text-[13px] ink-brand hover:underline font-medium flex items-center gap-1">
+                                <i class="ph ph-stethoscope text-sm"></i><span>Chẩn đoán</span>
+                            </button>
+                        </div>
+                    ` : ''}
+                </div>
+                <div class="overflow-x-auto">
                     <table class="dahua-store-table">
                         <thead>
                             <tr>
@@ -271,111 +497,106 @@ function renderNvrsList(nvrs = NvrPageState.items) {
                         <tbody>${rows}</tbody>
                     </table>
                 </div>
-            `;
-        } else {
-            hddContentHtml = `
-                <div class="dahua-store-panel p-3.5 text-sm ink-muted flex flex-wrap items-center justify-between gap-2">
-                    <span class="flex items-center gap-2"><i class="ph ph-hard-drive text-base"></i>Chưa nhận diện ổ cứng (No Disk)</span>
-                    ${hasRole([ROLES.SUPER_ADMIN, ROLES.ADMIN]) ? `
-                        <div class="flex items-center gap-3">
-                            <button type="button" onclick="toggleNvrCheckStorage(${nvr.id}, false)" id="btnToggleStorage-${nvr.id}" class="ink-secondary hover:ink-primary hover:underline text-sm font-medium inline-flex items-center gap-1" title="Chuyển sang chế độ chỉ giám sát Camera">
-                                <i class="ph ph-eye-slash text-sm"></i><span>Tắt KT ổ cứng</span>
-                            </button>
-                            <button type="button" onclick="debugStorage(${nvr.id})" class="ink-brand hover:underline text-sm font-medium">Chẩn đoán</button>
-                        </div>
-                    ` : ''}
-                </div>
-            `;
-        }
-
-        // Action Buttons (Admin & Super Admin only)
-        let actionsHtml = '';
-        if (hasRole([ROLES.SUPER_ADMIN, ROLES.ADMIN])) {
-            actionsHtml = `
-                <div class="pt-3.5 section-divider flex items-center justify-between gap-2">
-                    <div class="flex items-center gap-2 flex-wrap">
-                        <button type="button" onclick="triggerNvrPoll(${nvr.id})" id="btnPoll-${nvr.id}" class="btn btn-secondary btn-sm" title="${checkStorageEnabled ? 'Quét lại camera & dung lượng ổ cứng trực tiếp' : 'Quét lại trạng thái camera trực tiếp'}">
-                            <i class="ph ph-arrows-clockwise text-base"></i><span>Quét ngay</span>
-                        </button>
-                        ${checkStorageEnabled ? `
-                            <button type="button" onclick="debugStorage(${nvr.id})" class="btn btn-secondary btn-sm" title="Chẩn đoán CGI ổ cứng">
-                                <i class="ph ph-stethoscope text-base ink-brand"></i><span>Chẩn đoán</span>
-                            </button>
-                        ` : ''}
-                    </div>
-                    <div class="flex items-center gap-1.5">
-                        <button type="button" onclick="openNvrModal(${nvr.id})" class="btn btn-secondary btn-sm" title="Chỉnh sửa cấu hình">
-                            <i class="ph ph-pencil-simple text-base"></i><span>Sửa</span>
-                        </button>
-                        <button type="button" onclick="deleteNvr(${nvr.id}, '${escapeHtml(nvr.name)}')" class="btn btn-danger btn-sm px-2.5" title="Xóa thiết bị" aria-label="Xóa thiết bị">
-                            <i class="ph ph-trash text-base"></i>
-                        </button>
-                    </div>
-                </div>
-            `;
-        }
-
-        return `
-            <article class="rack-unit-card ${rackStateCls} p-5 pl-6 space-y-4">
-                <!-- Header -->
-                <div class="flex items-start justify-between gap-3">
-                    <div class="min-w-0">
-                        <div class="flex items-center flex-wrap gap-2">
-                            <h3 class="component-title">${escapeHtml(nvr.name)}</h3>
-                            <span class="text-xs ink-muted font-mono">#${nvr.id}</span>
-                            ${!checkStorageEnabled ? `<span class="badge badge-info text-xs"><i class="ph ph-video-camera text-xs"></i>Chỉ giám sát Cam</span>` : ''}
-                            ${nvr.used_protocol ? `<span class="badge badge-online font-mono text-xs">${escapeHtml(nvr.used_protocol)}</span>` : ''}
-                            ${nvr.model ? `<span class="badge badge-neutral font-mono text-xs">${escapeHtml(nvr.model)}</span>` : ''}
-                        </div>
-                        <p class="text-[13px] ink-secondary mt-1 flex items-center gap-1.5">
-                            <i class="ph ph-map-pin ink-muted text-sm"></i>
-                            <span>${escapeHtml(nvr.location || 'Chưa thiết lập vị trí')}</span>
-                        </p>
-                    </div>
-                    <div class="flex-shrink-0">${statusBadge}</div>
-                </div>
-
-                <!-- Network Address Bar -->
-                <div class="flex flex-wrap items-center justify-between gap-2 text-[13px] font-mono surface-subtle px-3.5 py-2">
-                    <span class="ink-secondary">Địa chỉ: <strong class="ink-brand font-semibold">${escapeHtml(nvr.scheme || 'http')}://${escapeHtml(nvr.ip)}:${nvr.port}</strong></span>
-                    <span class="ink-secondary">Tài khoản: <strong class="ink-primary">${escapeHtml(nvr.username)}</strong> &middot; <span class="uppercase">${escapeHtml(nvr.protocol || 'auto')}</span></span>
-                </div>
-
-                <!-- Camera Health Summary Strip -->
-                ${(() => {
-                const offCnt = Array.isArray(nvr.offline_channels) ? nvr.offline_channels.length : 0;
-                const cfgCnt = Number(nvr.channel_count) || 0;
-                const onCnt = Math.max(0, cfgCnt - offCnt);
-                const totalSlots = Number(nvr.total_channels) || 32;
-                return `
-                        <div class="flex flex-wrap items-center justify-between gap-2 text-sm px-3.5 py-2.5 rounded-md ${offCnt > 0 || nvr.last_camera_error ? 'status-box-error' : 'surface-subtle'}">
-                            <div class="flex items-center gap-3 font-mono text-[13px]">
-                                <span class="font-sans font-semibold ink-primary inline-flex items-center gap-1.5"><i class="ph ph-video-camera ink-brand text-base"></i>Camera</span>
-                                <span class="ink-online font-bold">${onCnt} Online</span>
-                                <span class="${offCnt > 0 ? 'ink-error font-bold' : 'ink-muted'}">${offCnt} Offline</span>
-                                <span class="ink-muted">/ ${totalSlots} kênh</span>
-                            </div>
-                            <button type="button" onclick="openCameraMonitorForNvr(${nvr.id}, 'configured')" class="text-[13px] ink-brand hover:underline font-semibold inline-flex items-center gap-1">
-                                <span>Xem ma trận</span>
-                                <i class="ph ph-arrow-right text-sm"></i>
-                            </button>
-                        </div>
-                        ${nvr.last_camera_error ? `<div class="text-[13px] status-box-warning rounded-md px-3 py-2 flex items-center gap-2"><i class="ph ph-warning text-base flex-shrink-0"></i><span>${escapeHtml(nvr.last_camera_error)}</span></div>` : ''}
-                    `;
-            })()}
-
-                <!-- Dahua Local Store Table -->
-                ${hddContentHtml}
-
-                <div class="text-caption font-mono flex items-center justify-between">
-                    <span>Cập nhật lần cuối: ${formatDate(nvr.last_polled_at)}</span>
-                </div>
-
-                ${actionsHtml}
-            </article>
+            </div>
         `;
-    }).join('');
+    } else {
+        hddContentHtml = `
+            <div class="dahua-store-panel p-4 text-sm ink-muted flex flex-wrap items-center justify-between gap-2">
+                <span class="flex items-center gap-2"><i class="ph ph-hard-drive text-base"></i>Chưa nhận diện ổ cứng (No Disk)</span>
+                ${isAdmin ? `
+                    <div class="flex items-center gap-3">
+                        <button type="button" onclick="toggleNvrCheckStorage(${nvr.id}, false)" id="btnToggleStorage-${nvr.id}" class="ink-secondary hover:ink-primary hover:underline text-sm font-medium inline-flex items-center gap-1">
+                            <i class="ph ph-eye-slash text-sm"></i><span>Tắt KT ổ cứng</span>
+                        </button>
+                        <button type="button" onclick="debugStorage(${nvr.id})" class="ink-brand hover:underline text-sm font-medium">Chẩn đoán</button>
+                    </div>
+                ` : ''}
+            </div>
+        `;
+    }
+
+    const offCnt = Array.isArray(nvr.offline_channels) ? nvr.offline_channels.length : 0;
+    const cfgCnt = Number(nvr.channel_count) || 0;
+    const onCnt = Math.max(0, cfgCnt - offCnt);
+    const totalSlots = Number(nvr.total_channels) || 32;
+    const webUrl = `${nvr.scheme || 'http'}://${nvr.ip}:${nvr.port}`;
+
+    if (bodyEl) {
+        bodyEl.innerHTML = `
+            <!-- Network & Account Info Grid -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="surface-subtle rounded-md px-3.5 py-2.5 flex items-center justify-between gap-2 text-[13px]">
+                    <div class="min-w-0">
+                        <span class="text-xs ink-muted block">Địa chỉ kết nối</span>
+                        <strong class="font-mono ink-brand font-semibold truncate block mt-0.5">${escapeHtml(webUrl)}</strong>
+                    </div>
+                    <a href="${escapeHtml(webUrl)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm py-1 min-h-[28px] text-xs flex-shrink-0">
+                        <span>Mở Web</span>
+                        <i class="ph ph-arrow-square-out text-sm"></i>
+                    </a>
+                </div>
+                <div class="surface-subtle rounded-md px-3.5 py-2.5 flex items-center justify-between gap-2 text-[13px]">
+                    <div class="min-w-0">
+                        <span class="text-xs ink-muted block">Tài khoản &amp; Giao thức quét</span>
+                        <strong class="font-mono ink-primary font-semibold block mt-0.5">${escapeHtml(nvr.username)} &middot; <span class="uppercase">${escapeHtml(nvr.protocol || 'auto')}</span></strong>
+                    </div>
+                    <span class="text-xs font-mono ink-muted flex-shrink-0">${nvr.last_scan_latency_ms ? `${nvr.last_scan_latency_ms}ms` : ''}</span>
+                </div>
+            </div>
+
+            <!-- Camera Health Summary Strip -->
+            <div class="flex flex-wrap items-center justify-between gap-2 text-sm px-3.5 py-2.5 rounded-md ${offCnt > 0 || nvr.last_camera_error ? 'status-box-error' : 'surface-subtle'}">
+                <div class="flex items-center gap-3 font-mono text-[13px]">
+                    <span class="font-sans font-semibold ink-primary inline-flex items-center gap-1.5"><i class="ph ph-video-camera ink-brand text-base"></i>Tình trạng Camera</span>
+                    <span class="ink-online font-bold">${onCnt} Online</span>
+                    <span class="${offCnt > 0 ? 'ink-error font-bold' : 'ink-muted'}">${offCnt} Offline</span>
+                    <span class="ink-muted">/ ${totalSlots} kênh</span>
+                </div>
+                <button type="button" onclick="closeNvrDetailModal(); openCameraMonitorForNvr(${nvr.id}, 'configured')" class="text-[13px] ink-brand hover:underline font-semibold inline-flex items-center gap-1">
+                    <span>Xem ma trận 32 kênh</span>
+                    <i class="ph ph-arrow-right text-sm"></i>
+                </button>
+            </div>
+            ${nvr.last_camera_error ? `<div class="text-[13px] status-box-warning rounded-md px-3.5 py-2 flex items-center gap-2"><i class="ph ph-warning text-base flex-shrink-0"></i><span>${escapeHtml(nvr.last_camera_error)}</span></div>` : ''}
+
+            <!-- Full HDD Local Store Panel -->
+            ${hddContentHtml}
+        `;
+    }
+
+    if (footerLeftEl) {
+        footerLeftEl.innerHTML = isAdmin ? `
+            <button type="button" onclick="triggerNvrPoll(${nvr.id}, this)" class="btn btn-secondary btn-sm" title="${checkStorageEnabled ? 'Quét lại camera & dung lượng ổ cứng trực tiếp' : 'Quét lại trạng thái camera trực tiếp'}">
+                <i class="ph ph-arrows-clockwise text-base"></i><span>Quét ngay</span>
+            </button>
+            ${checkStorageEnabled ? `
+                <button type="button" onclick="debugStorage(${nvr.id})" class="btn btn-secondary btn-sm" title="Chẩn đoán CGI ổ cứng">
+                    <i class="ph ph-stethoscope text-base ink-brand"></i><span>Chẩn đoán HDD</span>
+                </button>
+            ` : ''}
+        ` : '';
+    }
+
+    if (footerRightEl) {
+        footerRightEl.innerHTML = `
+            ${isAdmin ? `
+                <button type="button" onclick="closeNvrDetailModal(); openNvrModal(${nvr.id})" class="btn btn-secondary btn-sm">
+                    <i class="ph ph-pencil-simple text-base"></i><span>Chỉnh sửa</span>
+                </button>
+                <button type="button" data-nvr-id="${nvr.id}" data-nvr-name="${escapeHtml(nvr.name)}" onclick="deleteNvr(Number(this.dataset.nvrId), this.dataset.nvrName)" class="btn btn-danger btn-sm">
+                    <i class="ph ph-trash text-base"></i><span>Xóa</span>
+                </button>
+            ` : ''}
+            <button type="button" onclick="closeNvrDetailModal()" class="btn btn-primary btn-sm">Đóng</button>
+        `;
+    }
 }
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && NvrPageState.activeDetailNvrId) {
+        closeNvrDetailModal();
+    }
+});
 
 function toggleCollapse(id) {
     const el = document.getElementById(id);
@@ -690,6 +911,9 @@ async function deleteNvr(nvrId, nvrName) {
 
     try {
         await apiRequest(`/nvrs/${nvrId}`, { method: 'DELETE' });
+        if (NvrPageState.activeDetailNvrId === nvrId) {
+            closeNvrDetailModal();
+        }
         showToast('Đã xóa NVR thành công');
         loadNvrsList();
     } catch (err) {
@@ -697,8 +921,9 @@ async function deleteNvr(nvrId, nvrName) {
     }
 }
 
-async function triggerNvrPoll(nvrId) {
-    const btn = document.getElementById(`btnPoll-${nvrId}`);
+async function triggerNvrPoll(nvrId, triggerBtn = null) {
+    const btn = triggerBtn || document.getElementById(`btnPoll-${nvrId}`);
+    const origHtml = btn ? btn.innerHTML : '';
     if (btn) {
         btn.disabled = true;
         btn.innerHTML = '<i class="ph ph-spinner-gap animate-spin text-base"></i>';
@@ -734,7 +959,7 @@ async function triggerNvrPoll(nvrId) {
     } finally {
         if (btn) {
             btn.disabled = false;
-            btn.innerHTML = '<i class="ph ph-arrows-clockwise text-base"></i><span>Quét ngay</span>';
+            btn.innerHTML = origHtml || '<i class="ph ph-arrows-clockwise text-base"></i><span>Quét</span>';
         }
     }
 }

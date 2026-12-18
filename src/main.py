@@ -66,29 +66,42 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     """Application lifespan context manager for startup and shutdown hooks."""
     logger.info("Starting up %s (Environment: %s)...", settings.PROJECT_NAME, settings.ENVIRONMENT)
 
+    # Fail fast in production if insecure defaults remain configured
+    settings.validate_production_security()
+
+    embedded_pollers_started = False
+
     # Initialize tables if necessary (fallback/development)
     try:
         await init_db()
         await bootstrap_super_admin()
-        # Bootstrap real-time Dahua eventManager stream listeners
-        import asyncio
-        asyncio.create_task(event_stream_manager.start_all())
-        # Start automated shift audit scheduler (07:00 & 14:00)
-        shift_scheduler.start()
-        # Start 5-minute HDD freeze & erratic write watchdog
-        storage_watchdog.start()
-        # Start periodic RPC2/CGI camera Online/Offline health poller
-        camera_monitor_service.start()
+        if settings.ENABLE_EMBEDDED_POLLERS:
+            # Bootstrap real-time Dahua eventManager stream listeners
+            import asyncio
+            asyncio.create_task(event_stream_manager.start_all())
+            # Start automated shift audit scheduler (07:00 & 14:00)
+            shift_scheduler.start()
+            # Start 5-minute HDD freeze & erratic write watchdog
+            storage_watchdog.start()
+            # Start periodic RPC2/CGI camera Online/Offline health poller
+            camera_monitor_service.start()
+            embedded_pollers_started = True
+        else:
+            logger.info(
+                "Embedded background pollers disabled (ENABLE_EMBEDDED_POLLERS=false); "
+                "expecting external worker container."
+            )
     except Exception as exc:
         logger.error("Error during database bootstrap: %s", exc, exc_info=True)
 
     yield
 
     logger.info("Shutting down %s...", settings.PROJECT_NAME)
-    await camera_monitor_service.stop()
-    await storage_watchdog.stop()
-    await shift_scheduler.stop()
-    await event_stream_manager.stop_all()
+    if embedded_pollers_started:
+        await camera_monitor_service.stop()
+        await storage_watchdog.stop()
+        await shift_scheduler.stop()
+        await event_stream_manager.stop_all()
     await close_db()
     logger.info("Database connection pools closed.")
 

@@ -28,7 +28,12 @@ async function loadTelegramSettingsData() {
         const statusBadge = document.getElementById('teleStatusBadge');
 
         if (enabledInput) enabledInput.checked = !!data.enabled;
-        if (tokenInput) tokenInput.value = data.bot_token || '';
+        if (tokenInput) {
+            tokenInput.value = '';
+            tokenInput.placeholder = data.has_token && data.bot_token_masked
+                ? `Đã lưu (${data.bot_token_masked}) — để trống để giữ nguyên`
+                : '123456789:ABCdefGhIJKlmNoPQRsTUVwxyZ';
+        }
         if (chatIdInput) chatIdInput.value = data.chat_id || '';
         if (shiftAlertsInput) shiftAlertsInput.checked = data.shift_alerts !== false;
         if (emergencyAlertsInput) emergencyAlertsInput.checked = data.emergency_alerts !== false;
@@ -79,9 +84,9 @@ async function handleSaveTelegramSettings(event) {
         const pollSec = parseInt(document.getElementById('teleCfgCameraPollInterval')?.value || '60', 10);
         const nvrMin = parseInt(document.getElementById('teleCfgNvrPollInterval')?.value || '5', 10);
         const uiSec = parseInt(document.getElementById('teleCfgUiRefreshInterval')?.value || '30', 10);
+        const tokenVal = document.getElementById('teleCfgToken')?.value.trim() || '';
         const payload = {
             enabled: document.getElementById('teleCfgEnabled')?.checked,
-            bot_token: document.getElementById('teleCfgToken')?.value.trim(),
             chat_id: document.getElementById('teleCfgChatId')?.value.trim(),
             shift_alerts: document.getElementById('teleCfgShiftAlerts')?.checked,
             emergency_alerts: document.getElementById('teleCfgEmergencyAlerts')?.checked,
@@ -92,6 +97,9 @@ async function handleSaveTelegramSettings(event) {
             morning_start: document.getElementById('teleCfgMorningStart')?.value.trim(),
             afternoon_start: document.getElementById('teleCfgAfternoonStart')?.value.trim(),
         };
+        if (tokenVal) {
+            payload.bot_token = tokenVal;
+        }
 
         const res = await apiRequest('/settings/telegram', 'POST', payload);
         if (res && res.config) {
@@ -114,11 +122,12 @@ async function handleSaveTelegramSettings(event) {
  * Test Telegram Connection
  */
 async function testTelegramConnectionAction() {
-    const token = document.getElementById('teleCfgToken')?.value.trim();
-    const chatId = document.getElementById('teleCfgChatId')?.value.trim();
+    const token = document.getElementById('teleCfgToken')?.value.trim() || '';
+    const hasSavedToken = !!(cachedTelegramConfig && cachedTelegramConfig.has_token);
+    const chatId = document.getElementById('teleCfgChatId')?.value.trim() || '';
 
     const isLight = document.documentElement.classList.contains('light');
-    if (!token || !chatId) {
+    if ((!token && !hasSavedToken) || !chatId) {
         Swal.fire({
             icon: 'info',
             title: 'Thiếu thông tin',
@@ -139,7 +148,7 @@ async function testTelegramConnectionAction() {
 
     try {
         const res = await apiRequest('/settings/telegram/test', 'POST', {
-            bot_token: token,
+            bot_token: token || null,
             chat_id: chatId,
         });
 

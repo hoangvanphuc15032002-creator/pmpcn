@@ -1,17 +1,113 @@
 import asyncio
 import json
 import logging
-from typing import Any, AsyncGenerator, Dict, List
+import secrets
+import time
+from typing import Any, AsyncGenerator, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import StreamingResponse
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.api.dependencies import get_db, require_admin_or_super
+from src.api.dependencies import get_current_user, get_db, require_admin_or_super
+from src.core.security import decode_access_token, decrypt_secret
+from src.models.user import User
 from src.services.event_stream import event_stream_manager
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/events", tags=["Real-Time Event Streams"])
+
+# Short-lived, single-use opaque tickets for browser EventSource (avoids putting long-lived JWT in URLs)
+SSE_TICKET_TTL_SECONDS = 60
+_SSE_TICKETS: Dict[str, tuple[str, float]] = {}
+
+
+def _prune_expired_sse_tickets(now: Optional[float] = None) -> None:
+    current = now if now is not None else time.monotonic()
+    expired = [tok for tok, (_, exp) in _SSE_TICKETS.items() if exp <= current]
+    for tok in expired:
+        _SSE_TICKETS.pop(tok, None)
+
+
+def issue_sse_ticket(username: str) -> str:
+    """Create a short-lived, single-use opaque ticket bound to an authenticated user."""
+    now = time.monotonic()
+    _prune_expired_sse_tickets(now)
+    ticket = secrets.token_urlsafe(32)
+    _SSE_TICKETS[ticket] = (username, now + SSE_TICKET_TTL_SECONDS)
+    return ticket
+
+
+def consume_sse_ticket(ticket: str) -> Optional[str]:
+    """Validate and consume a single-use SSE ticket, returning the username if valid."""
+    now = time.monotonic()
+    _prune_expired_sse_tickets(now)
+    entry = _SSE_TICKETS.pop(ticket, None)
+    if not entry:
+        return None
+    username, expires_at = entry
+    if expires_at <= now:
+        return None
+    return username
+
+
+@router.post(
+    "/ticket",
+    summary="Issue a Short-Lived Single-Use SSE Connection Ticket",
+)
+async def create_sse_ticket(
+    current_user: User = Depends(get_current_user),
+) -> Dict[str, Any]:
+    """Issue a 60-second single-use ticket for establishing an authenticated EventSource stream."""
+    ticket = issue_sse_ticket(current_user.username)
+    return {
+        "ticket": ticket,
+        "expires_in": SSE_TICKET_TTL_SECONDS,
+    }
+
+
+async def _authenticate_sse_request(
+    request: Request,
+    ticket: Optional[str],
+    db: AsyncSession,
+) -> User:
+    """Authenticate an SSE client via short-lived ?ticket= or Authorization: Bearer <jwt>."""
+    username: Optional[str] = None
+
+    auth_header = (request.headers.get("authorization") or "").strip()
+    if auth_header.lower().startswith("bearer "):
+        bearer_token = auth_header[7:].strip()
+        try:
+            payload = decode_access_token(bearer_token)
+            username = payload.get("sub")
+        except Exception:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid or expired Bearer token.",
+            )
+    elif ticket:
+        username = consume_sse_ticket(ticket.strip())
+        if not username:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid or expired SSE connection ticket.",
+            )
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required to connect to real-time event stream.",
+        )
+
+    stmt = select(User).where(User.username == username)
+    user = (await db.execute(stmt)).scalar_one_or_none()
+    if not user or not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User account is inactive or no longer exists.",
+        )
+    return user
 
 
 @router.get(
@@ -19,12 +115,14 @@ router = APIRouter(prefix="/events", tags=["Real-Time Event Streams"])
     summary="Real-Time Server-Sent Events (SSE) Stream",
     response_class=StreamingResponse,
 )
-async def event_sse_stream(request: Request) -> StreamingResponse:
-    """Stream real-time Dahua camera VideoLoss and NVR state transitions to web clients.
+async def event_sse_stream(
+    request: Request,
+    ticket: Optional[str] = Query(None, description="Short-lived single-use ticket from POST /events/ticket"),
+    db: AsyncSession = Depends(get_db),
+) -> StreamingResponse:
+    """Stream real-time Dahua camera VideoLoss and NVR state transitions to authenticated web clients."""
+    await _authenticate_sse_request(request, ticket, db)
 
-    This connection delivers instant push notifications (sub-second) when cameras go offline
-    or come back online, eliminating the need for frontend polling.
-    """
     queue = await event_stream_manager.subscribe()
 
     async def event_generator() -> AsyncGenerator[str, None]:
@@ -72,6 +170,7 @@ async def event_sse_stream(request: Request) -> StreamingResponse:
     "/status",
     summary="Get Status of All Active NVR Event Streams",
     response_model=List[Dict[str, Any]],
+    dependencies=[Depends(get_current_user)],
 )
 async def get_streams_status() -> List[Dict[str, Any]]:
     """Return live connection state and metrics for all active NVR event streams."""
@@ -85,7 +184,6 @@ async def get_streams_status() -> List[Dict[str, Any]]:
 )
 async def reconnect_nvr_stream(nvr_id: int) -> Dict[str, Any]:
     """Force restart the background event listener for a specific NVR."""
-    from sqlalchemy import select
     from src.core.database import get_async_session
     from src.models.nvr import NVR
 
@@ -102,7 +200,7 @@ async def reconnect_nvr_stream(nvr_id: int) -> Dict[str, Any]:
             ip=nvr.ip,
             port=nvr.port,
             username=nvr.username,
-            password=nvr.password,
+            password=decrypt_secret(nvr.password),
             scheme=getattr(nvr, "scheme", "http") or "http",
         )
 

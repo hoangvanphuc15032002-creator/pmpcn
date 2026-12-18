@@ -138,6 +138,19 @@ async def delete_camera_scan_history_endpoint(
     return await delete_scan_history(db=db, ids=ids)
 
 
+_CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _sanitize_csv_cell(value: Any) -> Any:
+    """Neutralize CSV/Excel formula injection on untrusted text fields (e.g., Dahua camera/NVR names)."""
+    if not isinstance(value, str) or not value:
+        return value
+    stripped = value.lstrip(" ")
+    if stripped and stripped[0] in _CSV_FORMULA_PREFIXES:
+        return "'" + value
+    return value
+
+
 @router.get(
     "/export",
     summary="Export Filtered Camera Status List as Excel-Friendly CSV",
@@ -172,14 +185,14 @@ async def export_cameras_csv(
     for idx, cam in enumerate(overview["cameras"], start=1):
         writer.writerow([
             idx,
-            cam["status_label"],
-            cam["nvr_name"],
-            f"{cam['nvr_ip']}:{cam['nvr_port']}",
+            _sanitize_csv_cell(cam["status_label"]),
+            _sanitize_csv_cell(cam["nvr_name"]),
+            _sanitize_csv_cell(f"{cam['nvr_ip']}:{cam['nvr_port']}"),
             f"CH{cam['channel_no']:02d}",
-            cam["name"],
-            cam["camera_ip"] or "",
-            cam["raw_state"] or "",
-            cam["last_polled_at"] or "",
+            _sanitize_csv_cell(cam["name"]),
+            _sanitize_csv_cell(cam["camera_ip"] or ""),
+            _sanitize_csv_cell(cam["raw_state"] or ""),
+            _sanitize_csv_cell(cam["last_polled_at"] or ""),
         ])
 
     csv_bytes = ("\ufeff" + buf.getvalue()).encode("utf-8")

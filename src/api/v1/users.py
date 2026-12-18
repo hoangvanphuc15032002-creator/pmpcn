@@ -22,7 +22,7 @@ router = APIRouter(
 async def list_users(
     skip: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=100),
-    role: UserRole = Query(None),
+    role: Optional[UserRole] = Query(None),
     db: AsyncSession = Depends(get_db),
 ) -> List[UserResponse]:
     """Retrieve all user accounts with optional role filtering (Super Admin only)."""
@@ -123,9 +123,16 @@ async def get_user(user_id: int, db: AsyncSession = Depends(get_db)) -> UserResp
 async def update_user(
     user_id: int,
     user_in: UserUpdate,
+    current_admin: User = Depends(require_super_admin),
     db: AsyncSession = Depends(get_db),
 ) -> UserResponse:
     """Update user properties (username, email, role, password, active state)."""
+    if current_admin.id == user_id:
+        if user_in.is_active is False:
+            raise ForbiddenError("You cannot deactivate your own Super Admin account.")
+        if user_in.role is not None and user_in.role != UserRole.SUPER_ADMIN:
+            raise ForbiddenError("You cannot demote your own Super Admin role.")
+
     stmt = select(User).where(User.id == user_id)
     result = await db.execute(stmt)
     user = result.scalar_one_or_none()

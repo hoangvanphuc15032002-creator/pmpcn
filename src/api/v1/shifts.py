@@ -7,10 +7,12 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.api.dependencies import get_db, require_manager_or_above
+from src.api.dependencies import get_db, require_admin_or_super, require_manager_or_above
 from src.models.shift_inspection import ShiftType
 from src.services.shift_import_parser import parse_capacity_cell, parse_inspection_date, parse_shift_type
 from src.services.shift_service import ShiftService
+
+MAX_IMPORT_FILE_BYTES = 15 * 1024 * 1024
 
 router = APIRouter(
     prefix="/shifts",
@@ -72,16 +74,19 @@ async def get_monthly_shifts(
     target_month = month or now.month
     target_year = year or now.year
 
-    return await ShiftService.get_monthly_shift_summary(
-        db=db,
-        month=target_month,
-        year=target_year,
-        shift_type=shift_type,
-        nvr_id=nvr_id,
-        status=status,
-        page=page,
-        page_size=page_size,
-    )
+    try:
+        return await ShiftService.get_monthly_shift_summary(
+            db=db,
+            month=target_month,
+            year=target_year,
+            shift_type=shift_type,
+            nvr_id=nvr_id,
+            status=status,
+            page=page,
+            page_size=page_size,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
 
 
 @router.get("/hourly-burn-rates", summary="Get Real-time Storage Burn Rates and Headroom Per NVR")
@@ -121,12 +126,16 @@ async def auto_calibrate_burn_rates(
     return await ShiftService.auto_calculate_burn_rates_from_history(db=db, nvr_id=target_id)
 
 
-@router.delete("/clear-history", summary="Clear Shift Inspection Records")
+@router.delete(
+    "/clear-history",
+    summary="Clear Shift Inspection Records",
+    dependencies=[Depends(require_admin_or_super)],
+)
 async def clear_shift_history(
     nvr_id: Optional[int] = Query(None, description="Target specific NVR ID to clear, or null for all"),
     db: AsyncSession = Depends(get_db),
 ) -> Dict[str, Any]:
-    """Remove shift inspection history records from database."""
+    """Remove shift inspection history records from database (Admin / Super Admin only)."""
     return await ShiftService.clear_shift_history(db=db, nvr_id=nvr_id)
 
 
@@ -156,10 +165,10 @@ async def preview_shift_import_file(
     db: AsyncSession = Depends(get_db),
 ) -> Dict[str, Any]:
     """Parse an uploaded .xlsx or .csv shift sheet and return preview rows plus NVR column matches."""
-    file_bytes = await file.read()
+    file_bytes = await file.read(MAX_IMPORT_FILE_BYTES + 1)
     if not file_bytes:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="File tải lên rỗng.")
-    if len(file_bytes) > 15 * 1024 * 1024:
+    if len(file_bytes) > MAX_IMPORT_FILE_BYTES:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="File vượt quá giới hạn 15MB.")
 
     try:
@@ -191,9 +200,11 @@ async def import_shift_file(
     db: AsyncSession = Depends(get_db),
 ) -> Dict[str, Any]:
     """Commit parsed Excel/CSV log sheet rows to DB using user-confirmed column mapping and recalibrate burn rates."""
-    file_bytes = await file.read()
+    file_bytes = await file.read(MAX_IMPORT_FILE_BYTES + 1)
     if not file_bytes:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="File tải lên rỗng.")
+    if len(file_bytes) > MAX_IMPORT_FILE_BYTES:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="File vượt quá giới hạn 15MB.")
 
     try:
         parsed_mapping = json.loads(column_mapping)

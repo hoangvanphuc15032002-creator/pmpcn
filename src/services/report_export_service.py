@@ -129,11 +129,13 @@ def resolve_report_period(
         tab_suffix = f"T{eff_month}.{eff_year}"
         eff_mode = "month"
 
-    # Compute naive UTC query bounds matching VN_TZ local days (SQLite stores naive UTC timestamps)
+    # Compute both aware UTC (PostgreSQL TIMESTAMPTZ) and naive UTC (SQLite) bounds matching VN_TZ local days
     start_vn_dt = datetime.combine(start_d, time.min, tzinfo=VN_TZ)
     end_vn_exclusive_dt = datetime.combine(end_d + timedelta(days=1), time.min, tzinfo=VN_TZ)
-    utc_start_naive = start_vn_dt.astimezone(timezone.utc).replace(tzinfo=None)
-    utc_end_naive = end_vn_exclusive_dt.astimezone(timezone.utc).replace(tzinfo=None)
+    utc_start_aware = start_vn_dt.astimezone(timezone.utc)
+    utc_end_aware = end_vn_exclusive_dt.astimezone(timezone.utc)
+    utc_start_naive = utc_start_aware.replace(tzinfo=None)
+    utc_end_naive = utc_end_aware.replace(tzinfo=None)
 
     return {
         "mode": eff_mode,
@@ -143,9 +145,27 @@ def resolve_report_period(
         "period_label": period_label,
         "file_suffix": file_suffix,
         "tab_suffix": tab_suffix,
+        "utc_start_aware": utc_start_aware,
+        "utc_end_aware": utc_end_aware,
         "utc_start_naive": utc_start_naive,
         "utc_end_naive": utc_end_naive,
     }
+
+
+def _resolve_utc_bounds(db: AsyncSession, period: Dict[str, Any]) -> Tuple[datetime, datetime]:
+    """Select timezone-aware UTC bounds on PostgreSQL (asyncpg TIMESTAMPTZ) and naive UTC on SQLite."""
+    dialect_name = ""
+    try:
+        bind = db.get_bind()
+        dialect_name = (getattr(getattr(bind, "dialect", None), "name", "") or "").lower()
+    except Exception:
+        dialect_name = ""
+
+    if dialect_name == "postgresql":
+        utc_start = period.get("utc_start_aware") or period["utc_start_naive"].replace(tzinfo=timezone.utc)
+        utc_end = period.get("utc_end_aware") or period["utc_end_naive"].replace(tzinfo=timezone.utc)
+        return utc_start, utc_end
+    return period["utc_start_naive"], period["utc_end_naive"]
 
 
 def _to_vn_dt(dt: Optional[datetime]) -> Optional[datetime]:
@@ -178,8 +198,7 @@ class ReportExportService:
         """Return fast record counts for Storage and Camera Incidents within the selected period."""
         start_d: date = period["start_date"]
         end_d: date = period["end_date"]
-        utc_start = period["utc_start_naive"]
-        utc_end = period["utc_end_naive"]
+        utc_start, utc_end = _resolve_utc_bounds(db, period)
 
         # 1. Storage shift records count (strictly NVRs with check_storage enabled)
         all_nvrs = list((await db.execute(select(NVR).order_by(NVR.id.asc()))).scalars().all())
@@ -626,8 +645,7 @@ class ReportExportService:
         """Build a 3-sheet Excel workbook strictly for Camera & NVR connectivity incidents."""
         start_d: date = period["start_date"]
         end_d: date = period["end_date"]
-        utc_start = period["utc_start_naive"]
-        utc_end = period["utc_end_naive"]
+        utc_start, utc_end = _resolve_utc_bounds(db, period)
         generated_at = datetime.now(VN_TZ).strftime("%H:%M:%S %d/%m/%Y")
 
         all_nvrs = list((await db.execute(select(NVR).order_by(NVR.id.asc()))).scalars().all())

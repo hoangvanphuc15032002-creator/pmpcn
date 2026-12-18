@@ -1,0 +1,35 @@
+<!-- ======================================================================= -->
+<!-- COMPONENT: FLOATING NVR DEVICE DETAIL MODAL (LOCAL STORE & TELEMETRY)   -->
+<!-- ======================================================================= -->
+<div id="modalNvrDetail" class="modal-backdrop hidden" onclick="if (event.target === this) closeNvrDetailModal()">
+    <div class="modal-dialog max-w-3xl w-full p-6 max-h-[92vh] flex flex-col gap-4">
+        <!-- Modal Header -->
+        <div class="flex items-start justify-between gap-4 pb-3.5 border-b flex-shrink-0" style="border-color: var(--border-default);">
+            <div class="min-w-0">
+                <div class="flex items-center flex-wrap gap-2">
+                    <h3 id="nvrDetailTitle" class="font-display text-xl font-bold ink-primary tracking-tight">Chi Tiết Thiết Bị NVR</h3>
+                    <span id="nvrDetailIdBadge" class="text-xs ink-muted font-mono">#--</span>
+                    <span id="nvrDetailStatusBadge"></span>
+                    <span id="nvrDetailExtraBadges" class="inline-flex items-center flex-wrap gap-1.5"></span>
+                </div>
+                <p id="nvrDetailSubtitle" class="text-sm ink-secondary mt-1 truncate">--</p>
+            </div>
+            <button type="button" onclick="closeNvrDetailModal()" class="btn btn-ghost btn-sm px-2 flex-shrink-0" title="Đóng (Esc)" aria-label="Đóng">
+                <i class="ph ph-x text-lg"></i>
+            </button>
+        </div>
+
+        <!-- Scrollable Detail Content -->
+        <div id="nvrDetailBody" class="flex-1 min-h-0 overflow-y-auto space-y-4 pr-0.5">
+            <div class="py-10 text-center ink-muted text-sm">Đang tải thông tin thiết bị...</div>
+        </div>
+
+        <!-- Modal Footer Actions -->
+        <div id="nvrDetailFooter" class="pt-3.5 section-divider flex flex-wrap items-center justify-between gap-2.5 flex-shrink-0">
+            <div id="nvrDetailFooterLeft" class="flex flex-wrap items-center gap-2"></div>
+            <div id="nvrDetailFooterRight" class="flex flex-wrap items-center gap-2 ml-auto">
+                <button type="button" onclick="closeNvrDetailModal()" class="btn btn-secondary btn-sm">Đóng</button>
+            </div>
+        </div>
+    </div>
+</div>

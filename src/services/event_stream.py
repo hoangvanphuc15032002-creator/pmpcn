@@ -10,6 +10,7 @@ from sqlalchemy import select
 
 from src.core.config import settings
 from src.core.database import get_async_session
+from src.core.security import decrypt_secret
 from src.integrations.telegram_client import telegram_client
 from src.models.camera import Camera
 from src.models.event_log import EventLog, EventSeverity, EventType
@@ -53,7 +54,7 @@ class DahuaEventStreamManager:
                         ip=nvr.ip,
                         port=nvr.port,
                         username=nvr.username,
-                        password=nvr.password,
+                        password=decrypt_secret(nvr.password),
                         scheme=getattr(nvr, "scheme", "http") or "http",
                     )
         except Exception as exc:
@@ -93,7 +94,7 @@ class DahuaEventStreamManager:
             "ip": ip,
             "port": port,
             "username": username,
-            "password": password,
+            "password": decrypt_secret(password),
             "scheme": "https" if (scheme == "https" or port == 443) else "http",
         }
 
@@ -378,8 +379,9 @@ class DahuaEventStreamManager:
                     nvr.offline_channels = sorted(list(old_off_set))
 
                     if nvr.status != NVRStatus.OFFLINE:
-                        has_hdd_err = any(d.get("is_error") for d in (nvr.hdd_status or []))
-                        has_perm_denied = any(d.get("permission_denied") for d in (nvr.hdd_status or []))
+                        check_storage = bool(getattr(nvr, "check_storage", True))
+                        has_hdd_err = check_storage and any(d.get("is_error") for d in (nvr.hdd_status or []))
+                        has_perm_denied = check_storage and any(d.get("permission_denied") for d in (nvr.hdd_status or []))
                         if has_hdd_err:
                             nvr.status = NVRStatus.ERROR
                         elif nvr.offline_channels or has_perm_denied:

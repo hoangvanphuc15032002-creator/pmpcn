@@ -2,7 +2,7 @@ from datetime import datetime
 from enum import Enum as PyEnum
 from typing import Any, Dict, List, Optional
 
-from sqlalchemy import Boolean, DateTime, Enum, Integer, String, JSON, func
+from sqlalchemy import Boolean, DateTime, Enum, Integer, String, JSON, func, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from src.core.database import Base
@@ -34,7 +34,7 @@ class NVR(Base):
     password: Mapped[str] = mapped_column(String(255), nullable=False)
     location: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     check_storage: Mapped[bool] = mapped_column(
-        Boolean, default=True, server_default="1", nullable=False
+        Boolean, default=True, server_default=text("true"), nullable=False
     )
 
     status: Mapped[NVRStatus] = mapped_column(

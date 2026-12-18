@@ -6,6 +6,10 @@ from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+DEFAULT_JWT_SECRET_KEY = "super_secret_jwt_key_replace_with_openssl_rand_hex_32_value"
+DEFAULT_SUPER_ADMIN_PASSWORD = "SuperAdmin@Secure2026!"
+
+
 class Settings(BaseSettings):
     """Application configuration loaded from environment variables and .env file."""
 
@@ -86,18 +90,24 @@ class Settings(BaseSettings):
 
     # Security & JWT Auth
     JWT_SECRET_KEY: str = Field(
-        default="super_secret_jwt_key_replace_with_openssl_rand_hex_32_value",
+        default=DEFAULT_JWT_SECRET_KEY,
         description="Secret key for signing JWT tokens",
+    )
+    ENCRYPTION_KEY: Optional[str] = Field(
+        default=None,
+        description="Optional Fernet encryption key (or secret passphrase) for NVR passwords and stored API tokens",
     )
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 480  # 8 hours
+    TRUST_PROXY: bool = False
 
     # Initial Bootstrap Super Admin Credentials
     FIRST_SUPER_ADMIN_USERNAME: str = "superadmin"
-    FIRST_SUPER_ADMIN_PASSWORD: str = "SuperAdmin@Secure2026!"
+    FIRST_SUPER_ADMIN_PASSWORD: str = DEFAULT_SUPER_ADMIN_PASSWORD
     FIRST_SUPER_ADMIN_EMAIL: str = "superadmin@example.com"
 
-    # Dahua NVR Polling Parameters
+    # Background Pollers & Dahua NVR Polling Parameters
+    ENABLE_EMBEDDED_POLLERS: bool = True
     NVR_POLL_INTERVAL_MINUTES: int = 5
     CAMERA_POLL_INTERVAL_SECONDS: int = 60
     NVR_REQUEST_TIMEOUT_SECONDS: int = 10
@@ -107,6 +117,24 @@ class Settings(BaseSettings):
     TELEGRAM_ENABLED: bool = False
     TELEGRAM_BOT_TOKEN: Optional[str] = None
     TELEGRAM_CHAT_ID: Optional[str] = None
+
+    def validate_production_security(self) -> None:
+        """Fail fast in production if insecure default secrets or bootstrap passwords remain configured."""
+        if (self.ENVIRONMENT or "").strip().lower() != "production":
+            return
+        if not self.JWT_SECRET_KEY or self.JWT_SECRET_KEY == DEFAULT_JWT_SECRET_KEY:
+            raise RuntimeError(
+                "Refusing to start in production with the default JWT_SECRET_KEY. "
+                "Generate and set a strong JWT_SECRET_KEY in environment / .env."
+            )
+        if (
+            not self.FIRST_SUPER_ADMIN_PASSWORD
+            or self.FIRST_SUPER_ADMIN_PASSWORD == DEFAULT_SUPER_ADMIN_PASSWORD
+        ):
+            raise RuntimeError(
+                "Refusing to start in production with the default FIRST_SUPER_ADMIN_PASSWORD. "
+                "Set a strong FIRST_SUPER_ADMIN_PASSWORD in environment / .env."
+            )
 
 
 @lru_cache()

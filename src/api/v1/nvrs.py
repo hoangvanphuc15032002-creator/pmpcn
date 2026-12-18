@@ -12,6 +12,7 @@ from src.api.dependencies import (
     require_manager_or_above,
 )
 from src.core.exceptions import ConflictError, EntityNotFoundError
+from src.core.security import decrypt_secret, encrypt_secret
 from src.integrations.dahua_client import DahuaClient, clear_nvr_cache
 from src.models.camera import Camera
 from src.models.nvr import NVR, NVRStatus
@@ -106,7 +107,7 @@ async def bulk_update_nvr_credentials(
             nvr.username = payload.username.strip()
             changed = True
         if payload.password and len(payload.password) > 0:
-            nvr.password = payload.password
+            nvr.password = encrypt_secret(payload.password)
             changed = True
         if payload.scheme in ("http", "https"):
             nvr.scheme = payload.scheme
@@ -127,7 +128,7 @@ async def bulk_update_nvr_credentials(
                 nvr.ip,
                 nvr.port,
                 nvr.username,
-                nvr.password,
+                decrypt_secret(nvr.password),
                 scheme=getattr(nvr, "scheme", "http") or "http",
             )
         )
@@ -215,7 +216,7 @@ async def create_nvr(
         model=nvr_in.model,
         total_channels=nvr_in.total_channels,
         username=nvr_in.username,
-        password=nvr_in.password,
+        password=encrypt_secret(nvr_in.password),
         location=nvr_in.location,
         check_storage=bool(nvr_in.check_storage),
         status=NVRStatus.UNKNOWN,
@@ -251,7 +252,7 @@ async def create_nvr(
             nvr.ip,
             nvr.port,
             nvr.username,
-            nvr.password,
+            decrypt_secret(nvr.password),
             scheme=nvr.scheme,
         )
     )
@@ -327,7 +328,7 @@ async def update_nvr(
         nvr.username = nvr_in.username
         conn_changed = True
     if nvr_in.password is not None:
-        nvr.password = nvr_in.password
+        nvr.password = encrypt_secret(nvr_in.password)
         conn_changed = True
     if nvr_in.location is not None:
         nvr.location = nvr_in.location
@@ -386,7 +387,7 @@ async def update_nvr(
             nvr.ip,
             nvr.port,
             nvr.username,
-            nvr.password,
+            decrypt_secret(nvr.password),
             scheme=nvr.scheme,
         )
     )
@@ -502,7 +503,17 @@ async def test_nvr_connection(
         res = await db.execute(stmt)
         existing_nvr = res.scalar_one_or_none()
         if existing_nvr:
-            password = existing_nvr.password
+            req_ip = (nvr_in.ip or "").strip()
+            req_port = int(nvr_in.port)
+            req_scheme = (nvr_in.scheme or "http").strip().lower()
+            stored_scheme = (getattr(existing_nvr, "scheme", "http") or "http").strip().lower()
+            if req_ip != existing_nvr.ip.strip() or req_port != int(existing_nvr.port) or req_scheme != stored_scheme:
+                return {
+                    "success": False,
+                    "status_code": 400,
+                    "message": "Khi thay đổi IP, Cổng hoặc Giao thức (HTTP/HTTPS), vui lòng nhập lại mật khẩu NVR để đảm bảo bảo mật.",
+                }
+            password = decrypt_secret(existing_nvr.password)
 
     if not password:
         return {

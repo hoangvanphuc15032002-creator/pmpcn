@@ -240,7 +240,7 @@ function renderNvrOfflineLogsTable(logs) {
             : `<span class="badge badge-online"><i class="ph ph-check-circle text-sm"></i>Đã khôi phục</span>`;
 
         const checkBtn = item.channel_no && item.nvr_id
-            ? `<button type="button" onclick="openSnapshotModal(${item.nvr_id}, ${item.channel_no}, '${escapeHtml(item.camera_name)}', '${escapeHtml(item.nvr_ip || '')}')" class="btn btn-secondary btn-sm" title="Xem ảnh chụp trực tiếp từ đầu ghi">
+            ? `<button type="button" data-nvr-id="${item.nvr_id}" data-ch-no="${item.channel_no}" data-cam-name="${escapeHtml(item.camera_name || '')}" data-nvr-ip="${escapeHtml(item.nvr_ip || '')}" onclick="openSnapshotModal(Number(this.dataset.nvrId), Number(this.dataset.chNo), this.dataset.camName, this.dataset.nvrIp)" class="btn btn-secondary btn-sm" title="Xem ảnh chụp trực tiếp từ đầu ghi">
                 <i class="ph ph-camera text-base ink-brand"></i><span>Xem ảnh</span>
             </button>`
             : '<span class="ink-muted">—</span>';
@@ -435,7 +435,7 @@ function renderChannelCell(c) {
                 </div>
 
                 ${canPreview ? `
-                    <button type="button" onclick="openSnapshotModal(${c.nvr_id}, ${c.channel_no}, '${escapeHtml(c.name)}', '${escapeHtml(c.ip)}', '${escapeHtml(c.device_type || '')}')"
+                    <button type="button" data-nvr-id="${c.nvr_id}" data-ch-no="${c.channel_no}" data-cam-name="${escapeHtml(c.name || '')}" data-cam-ip="${escapeHtml(c.ip || '')}" data-cam-model="${escapeHtml(c.device_type || '')}" onclick="openSnapshotModal(Number(this.dataset.nvrId), Number(this.dataset.chNo), this.dataset.camName, this.dataset.camIp, this.dataset.camModel)"
                         class="mt-2 btn btn-secondary btn-sm w-full">
                         <i class="ph ph-camera text-sm ink-brand"></i>
                         <span>Xem ảnh</span>
@@ -473,6 +473,19 @@ function openSnapshotModal(nvrId, channelNo, name, ip, model) {
     loadSnapshotFrame(nvrId, channelNo);
 }
 
+let currentSnapshotObjectUrl = null;
+
+function _revokeSnapshotObjectUrl() {
+    if (currentSnapshotObjectUrl) {
+        try {
+            URL.revokeObjectURL(currentSnapshotObjectUrl);
+        } catch (err) {
+            // ignore revoke errors
+        }
+        currentSnapshotObjectUrl = null;
+    }
+}
+
 /**
  * Load / Refresh Snapshot Frame
  */
@@ -499,7 +512,9 @@ function loadSnapshotFrame(nvrId, channelNo) {
         return res.blob();
     })
     .then(blob => {
+        _revokeSnapshotObjectUrl();
         const objectUrl = URL.createObjectURL(blob);
+        currentSnapshotObjectUrl = objectUrl;
         if (img) {
             img.src = objectUrl;
             img.classList.remove('hidden');
@@ -541,18 +556,47 @@ function closeSnapshotModal() {
     }
     const img = document.getElementById('snapshotImage');
     if (img) img.src = '';
+    _revokeSnapshotObjectUrl();
 }
 
 // =========================================================================
-// REAL-TIME EVENT STREAM (SSE) CLIENT FOR DAHUA EVENTMANAGER
+// REAL-TIME EVENT STREAM (SSE) CLIENT FOR DAHUA EVENTMANAGER (AUTHENTICATED)
 // =========================================================================
 let sseSource = null;
+let sseReconnectTimer = null;
+let sseConnecting = false;
 
-function initRealtimeEventStream() {
-    if (sseSource) return;
+function closeRealtimeEventStream() {
+    if (sseReconnectTimer) {
+        clearTimeout(sseReconnectTimer);
+        sseReconnectTimer = null;
+    }
+    if (sseSource) {
+        try {
+            sseSource.close();
+        } catch (err) {
+            // ignore close errors
+        }
+        sseSource = null;
+    }
+    sseConnecting = false;
+    updateStreamBadgeUI(false);
+}
 
+async function initRealtimeEventStream() {
+    if (sseSource || sseConnecting) return;
+    if (!window.AppState || !AppState.token) return;
+
+    sseConnecting = true;
     try {
-        sseSource = new EventSource('/api/v1/events/stream');
+        const ticketRes = await apiRequest('/events/ticket', { method: 'POST' });
+        if (!ticketRes || !ticketRes.ticket || !AppState.token) {
+            sseConnecting = false;
+            return;
+        }
+
+        const streamUrl = `/api/v1/events/stream?ticket=${encodeURIComponent(ticketRes.ticket)}`;
+        sseSource = new EventSource(streamUrl);
 
         sseSource.addEventListener('init', (e) => {
             try {
@@ -594,10 +638,20 @@ function initRealtimeEventStream() {
         });
 
         sseSource.onerror = () => {
-            updateStreamBadgeUI(false);
+            // Ticket is single-use: close and reconnect with a fresh authenticated ticket after backoff
+            closeRealtimeEventStream();
+            if (window.AppState && AppState.token && !sseReconnectTimer) {
+                sseReconnectTimer = setTimeout(() => {
+                    sseReconnectTimer = null;
+                    initRealtimeEventStream();
+                }, 5000);
+            }
         };
     } catch (err) {
-        console.warn('Failed to start EventSource:', err);
+        console.warn('Failed to start authenticated EventSource:', err);
+        closeRealtimeEventStream();
+    } finally {
+        sseConnecting = false;
     }
 }
 
@@ -623,20 +677,27 @@ function handleIncomingVideoLoss(ev) {
         loadNvrOfflineLogs(ev.nvr_id);
     }
 
-    // 2. Also update in AppState.nvrs if on NVR view
-    if (window.AppState && AppState.nvrs) {
-        const nvrObj = AppState.nvrs.find(n => n.id === ev.nvr_id);
-        if (nvrObj) {
-            const offSet = new Set(nvrObj.offline_channels || []);
-            if (ev.action === 'Start') {
-                offSet.add(ev.channel_no);
-            } else {
-                offSet.delete(ev.channel_no);
-            }
-            nvrObj.offline_channels = Array.from(offSet).sort((a, b) => a - b);
-            if (typeof renderNvrsList === 'function') {
-                renderNvrsList(AppState.nvrs);
-            }
+    // 2. Update cached NVR lists without overwriting current NVR pagination/filters
+    const applyOfflineChannelUpdate = (list) => {
+        if (!Array.isArray(list)) return false;
+        const nvrObj = list.find(n => n.id === ev.nvr_id);
+        if (!nvrObj) return false;
+        const offSet = new Set(nvrObj.offline_channels || []);
+        if (ev.action === 'Start') {
+            offSet.add(ev.channel_no);
+        } else {
+            offSet.delete(ev.channel_no);
+        }
+        nvrObj.offline_channels = Array.from(offSet).sort((a, b) => a - b);
+        return true;
+    };
+
+    if (window.AppState && Array.isArray(AppState.nvrs)) {
+        applyOfflineChannelUpdate(AppState.nvrs);
+    }
+    if (typeof NvrPageState !== 'undefined' && Array.isArray(NvrPageState.items)) {
+        if (applyOfflineChannelUpdate(NvrPageState.items) && typeof renderNvrsList === 'function') {
+            renderNvrsList(NvrPageState.items);
         }
     }
 
@@ -672,11 +733,6 @@ function updateStreamBadgeUI(isConnected) {
     }
 }
 
-// Auto-start real-time event stream on load
-if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initRealtimeEventStream);
-} else {
-    initRealtimeEventStream();
-}
+// Real-time event stream is initialized strictly after authentication (auth.js / app.js)
 
 

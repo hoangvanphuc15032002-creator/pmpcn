@@ -30,14 +30,68 @@ class ShiftService:
     """Manages operational shift storage audits, burn rate calculations, and Telegram alerts."""
 
     @staticmethod
-    def get_current_shift_type(current_time: Optional[datetime] = None) -> Tuple[ShiftType, str, float]:
-        """Determine shift type, human label, and duration from current local time."""
+    def _parse_hhmm(value: Optional[str], default_hour: int, default_minute: int = 0) -> Tuple[int, int]:
+        """Parse an 'HH:MM' shift boundary string with safe fallback."""
+        if value and isinstance(value, str) and ":" in value:
+            parts = value.strip().split(":", 1)
+            try:
+                hour = int(parts[0])
+                minute = int(parts[1])
+                if 0 <= hour <= 23 and 0 <= minute <= 59:
+                    return (hour, minute)
+            except ValueError:
+                pass
+        return (default_hour, default_minute)
+
+    @staticmethod
+    def _format_shift_hour(hour: int, minute: int) -> str:
+        return f"{hour:02d}h" if minute == 0 else f"{hour:02d}:{minute:02d}"
+
+    @classmethod
+    def _resolve_shift_schedule(
+        cls,
+        morning_start: str = "07:00",
+        afternoon_start: str = "14:00",
+    ) -> Tuple[float, float, str, float, str, float]:
+        """Compute morning/afternoon boundary hours, labels, and exact durations."""
+        mh, mm = cls._parse_hhmm(morning_start, 7, 0)
+        ah, am = cls._parse_hhmm(afternoon_start, 14, 0)
+        m_hr = mh + mm / 60.0
+        a_hr = ah + am / 60.0
+        if a_hr <= m_hr:
+            mh, mm, ah, am = 7, 0, 14, 0
+            m_hr, a_hr = 7.0, 14.0
+
+        m_lbl = cls._format_shift_hour(mh, mm)
+        a_lbl = cls._format_shift_hour(ah, am)
+        morning_dur = round(a_hr - m_hr, 2)
+        afternoon_dur = round(24.0 - morning_dur, 2)
+        return (
+            m_hr,
+            a_hr,
+            f"Ca Sáng ({m_lbl} - {a_lbl})",
+            morning_dur,
+            f"Ca Chiều ({a_lbl} - {m_lbl})",
+            afternoon_dur,
+        )
+
+    @classmethod
+    def get_current_shift_type(
+        cls,
+        current_time: Optional[datetime] = None,
+        morning_start: str = "07:00",
+        afternoon_start: str = "14:00",
+    ) -> Tuple[ShiftType, str, float]:
+        """Determine shift type, human label, and duration from current local time & configured shift hours."""
         now = current_time or datetime.now()
         time_hour = now.hour + now.minute / 60.0
-        if 7.0 <= time_hour < 14.0:
-            return (ShiftType.MORNING, "Ca Sáng (07h - 14h)", MORNING_DURATION_HOURS)
-        else:
-            return (ShiftType.AFTERNOON, "Ca Chiều (14h - 07h)", AFTERNOON_DURATION_HOURS)
+        m_hr, a_hr, m_label, m_dur, a_label, a_dur = cls._resolve_shift_schedule(
+            morning_start=morning_start,
+            afternoon_start=afternoon_start,
+        )
+        if m_hr <= time_hour < a_hr:
+            return (ShiftType.MORNING, m_label, m_dur)
+        return (ShiftType.AFTERNOON, a_label, a_dur)
 
     @staticmethod
     def calculate_nvr_burn_rate(nvr: NVR, custom_rates: Optional[Dict[str, float]] = None) -> float:
@@ -67,18 +121,27 @@ class ShiftService:
         now = datetime.now()
         today = inspection_date or now.date()
 
+        # Fetch dynamic shift boundaries, custom burn rates & telegram settings in a single query
+        tele_cfg = await SystemSettingsService.get_telegram_config(db=db)
+        morning_start = tele_cfg.get("morning_start") or "07:00"
+        afternoon_start = tele_cfg.get("afternoon_start") or "14:00"
+        custom_burn_rates = tele_cfg.get("burn_rates", {})
+
         if shift_type is None:
-            detected_type, shift_label, shift_duration = cls.get_current_shift_type(now)
+            detected_type, shift_label, shift_duration = cls.get_current_shift_type(
+                now,
+                morning_start=morning_start,
+                afternoon_start=afternoon_start,
+            )
         else:
             detected_type = shift_type
-            shift_label = "Ca Sáng (07h - 14h)" if shift_type == ShiftType.MORNING else "Ca Chiều (14h - 07h)"
-            shift_duration = MORNING_DURATION_HOURS if shift_type == ShiftType.MORNING else AFTERNOON_DURATION_HOURS
+            shift_label, shift_duration = cls._resolve_shift_metadata(
+                shift_type,
+                morning_start=morning_start,
+                afternoon_start=afternoon_start,
+            )
 
         logger.info("Executing shift inspection for %s (%s, duration: %.1fh)", today, shift_label, shift_duration)
-
-        # Fetch custom burn rates & telegram settings
-        tele_cfg = await SystemSettingsService.get_telegram_config(db=db)
-        custom_burn_rates = tele_cfg.get("burn_rates", {})
 
         # Fetch only NVRs with storage monitoring enabled (exclude camera-only NVRs)
         stmt = select(NVR).where(NVR.check_storage == True).order_by(NVR.id)
@@ -316,11 +379,20 @@ class ShiftService:
 
         return result
 
-    @staticmethod
-    def _resolve_shift_metadata(shift_type: ShiftType) -> Tuple[str, float]:
+    @classmethod
+    def _resolve_shift_metadata(
+        cls,
+        shift_type: ShiftType,
+        morning_start: str = "07:00",
+        afternoon_start: str = "14:00",
+    ) -> Tuple[str, float]:
+        _, _, m_label, m_dur, a_label, a_dur = cls._resolve_shift_schedule(
+            morning_start=morning_start,
+            afternoon_start=afternoon_start,
+        )
         if shift_type == ShiftType.MORNING:
-            return ("Ca Sáng (07h - 14h)", MORNING_DURATION_HOURS)
-        return ("Ca Chiều (14h - 07h)", AFTERNOON_DURATION_HOURS)
+            return (m_label, m_dur)
+        return (a_label, a_dur)
 
     @staticmethod
     def _get_nvr_hdd_bytes(nvr: NVR) -> Tuple[int, int, int]:
@@ -595,12 +667,21 @@ class ShiftService:
             ShiftInspection.inspection_date <= end_date,
         ]
 
-        if shift_type and shift_type in ["MORNING", "AFTERNOON"]:
-            conditions.append(ShiftInspection.shift_type == ShiftType(shift_type))
+        if shift_type:
+            shift_upper = shift_type.strip().upper()
+            if shift_upper not in ("MORNING", "AFTERNOON"):
+                raise ValueError(f"Invalid shift_type '{shift_type}'. Allowed: MORNING, AFTERNOON.")
+            conditions.append(ShiftInspection.shift_type == ShiftType(shift_upper))
         if nvr_id:
             conditions.append(ShiftInspection.nvr_id == nvr_id)
         if status:
-            conditions.append(ShiftInspection.status == ShiftStorageStatus(status))
+            status_upper = status.strip().upper()
+            valid_statuses = {s.value for s in ShiftStorageStatus}
+            if status_upper not in valid_statuses:
+                raise ValueError(
+                    f"Invalid status '{status}'. Allowed: {', '.join(sorted(valid_statuses))}."
+                )
+            conditions.append(ShiftInspection.status == ShiftStorageStatus(status_upper))
 
         stmt = select(ShiftInspection).where(and_(*conditions))
         res = await db.execute(stmt)

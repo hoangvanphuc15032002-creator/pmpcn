@@ -357,15 +357,19 @@ async def test_camera_matrix_endpoints():
 
 
 @pytest.mark.asyncio
-async def test_event_stream_endpoints_and_logic():
-    """Verify Dahua real-time event stream status query and VideoLoss event handling."""
+async def test_event_stream_endpoints_and_logic(auth_headers):
+    """Verify Dahua real-time event stream status query (authenticated) and VideoLoss event handling."""
     from src.services.event_stream import event_stream_manager
     event_stream_manager.session_factory = session_factory
 
-    # 1. Test status API
+    # 1. Test status API requires authentication
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
-        resp = await ac.get("/api/v1/events/status")
+        unauth_resp = await ac.get("/api/v1/events/status")
+        assert unauth_resp.status_code == 401
+
+        user_headers = auth_headers(UserRole.USER, "user_tester")
+        resp = await ac.get("/api/v1/events/status", headers=user_headers)
         assert resp.status_code == 200
         assert isinstance(resp.json(), list)
 

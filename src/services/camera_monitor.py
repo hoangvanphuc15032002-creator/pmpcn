@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.config import settings
 from src.core.database import get_async_session
+from src.core.security import decrypt_secret
 from src.core.time_utils import ensure_utc, to_utc_iso
 from src.integrations.dahua_client import (
     CameraScanResult,
@@ -39,7 +40,7 @@ def build_dahua_client(
         ip=nvr.ip,
         port=nvr.port,
         username=nvr.username,
-        password=nvr.password,
+        password=decrypt_secret(nvr.password),
         timeout_seconds=timeout_seconds or settings.NVR_REQUEST_TIMEOUT_SECONDS,
         scheme=getattr(nvr, "scheme", "http") or "http",
         protocol=getattr(nvr, "protocol", "auto") or "auto",

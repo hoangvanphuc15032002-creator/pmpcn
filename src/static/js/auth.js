@@ -37,6 +37,9 @@ function showAppView() {
 }
 
 function clearSession() {
+    if (typeof closeRealtimeEventStream === 'function') {
+        closeRealtimeEventStream();
+    }
     AppState.token = null;
     AppState.currentUser = null;
     localStorage.removeItem('nvr_access_token');
@@ -84,6 +87,9 @@ async function handleLoginSubmit(event) {
 
         showToast(`Xin chào, ${data.user.username}! Đăng nhập thành công.`);
         showAppView();
+        if (typeof initRealtimeEventStream === 'function') {
+            initRealtimeEventStream();
+        }
         if (typeof loadPollingSettings === 'function') {
             loadPollingSettings();
         }

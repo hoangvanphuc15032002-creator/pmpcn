@@ -1267,7 +1267,7 @@ function renderDashboardOfflineCameraLogsTable(logs, filterMode = 'STREAM') {
             : `<span class="ink-muted text-[13px]">—</span>`;
 
         const checkBtn = item.channel_no && item.nvr_id && !String(item.channel_no).includes(',')
-            ? `<button type="button" onclick="openSnapshotModal(${item.nvr_id}, ${item.channel_no}, '${escapeHtml(item.camera_name)}', '${escapeHtml(item.nvr_ip || '')}')" class="btn btn-secondary btn-sm" title="Xem ảnh chụp trực tiếp từ đầu ghi">
+            ? `<button type="button" data-nvr-id="${item.nvr_id}" data-ch-no="${item.channel_no}" data-cam-name="${escapeHtml(item.camera_name || '')}" data-nvr-ip="${escapeHtml(item.nvr_ip || '')}" onclick="openSnapshotModal(Number(this.dataset.nvrId), Number(this.dataset.chNo), this.dataset.camName, this.dataset.nvrIp)" class="btn btn-secondary btn-sm" title="Xem ảnh chụp trực tiếp từ đầu ghi">
                 <i class="ph ph-camera text-base ink-brand"></i><span>Xem ảnh</span>
             </button>`
             : '<span class="ink-muted">—</span>';

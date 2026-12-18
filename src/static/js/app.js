@@ -16,6 +16,9 @@ document.addEventListener('DOMContentLoaded', async () => {
             const user = await apiRequest('/auth/me');
             AppState.currentUser = user;
             showAppView();
+            if (typeof initRealtimeEventStream === 'function') {
+                initRealtimeEventStream();
+            }
             if (typeof loadPollingSettings === 'function') {
                 loadPollingSettings();
             }

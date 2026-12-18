@@ -42,13 +42,17 @@ WORKDIR /app
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
+    TZ=Asia/Ho_Chi_Minh \
     PATH="/opt/venv/bin:$PATH" \
     PYTHONPATH="/app"
 
-# Install runtime system libraries (libpq for postgresql client)
+# Install runtime system libraries (libpq for postgresql client, tzdata for GMT+7 shift schedule)
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libpq5 \
     curl \
+    tzdata \
+    && ln -snf /usr/share/zoneinfo/$TZ /etc/localtime \
+    && echo $TZ > /etc/timezone \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy virtual environment from builder stage
