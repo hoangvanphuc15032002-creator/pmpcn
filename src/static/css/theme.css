@@ -710,6 +710,7 @@ body.storage-wallboard-active #modalPollingSettings {
 }
 
 .storage-charts-fullscreen .wallboard-subtitle,
+.storage-charts-fullscreen .wallboard-hide-in-fs,
 .storage-charts-fullscreen #dashFleetFilterBar {
     display: none !important;
 }
@@ -717,6 +718,353 @@ body.storage-wallboard-active #modalPollingSettings {
 .storage-charts-fullscreen #wallboardClockBadge,
 .storage-charts-fullscreen #wallboardThemeSwitcher {
     display: inline-flex !important;
+}
+
+/* =============================================================================
+   WALLBOARD VIVID TELEMETRY HUD (Only visible inside Fullscreen Wallboard)
+   ============================================================================= */
+.wb-hud-strip {
+    display: none;
+}
+
+.storage-charts-fullscreen .wb-hud-strip {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: 0.6rem;
+    padding: 0.55rem 0.9rem 0.45rem;
+    background-color: var(--bg-canvas);
+    border-bottom: 1px solid var(--border-default);
+    flex-shrink: 0;
+}
+
+@media (min-width: 768px) {
+    .storage-charts-fullscreen .wb-hud-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (min-width: 1200px) {
+    .storage-charts-fullscreen .wb-hud-strip {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
+.wb-hud-pod {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.55rem 0.8rem;
+    border-radius: var(--radius-md);
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-default);
+    box-shadow: var(--shadow-xs);
+    overflow: hidden;
+    transition: border-color 0.2s ease, transform 0.16s ease, box-shadow 0.2s ease;
+}
+
+.wb-hud-pod::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    background-color: var(--brand-primary);
+}
+
+.wb-hud-pod.wb-hud-accent-brand::before { background-color: #38bdf8; }
+.wb-hud-pod.wb-hud-accent-online::before { background-color: var(--status-online); }
+.wb-hud-pod.wb-hud-accent-sky::before { background-color: #6366f1; }
+.wb-hud-pod.wb-hud-accent-warning::before { background-color: var(--status-warning); }
+.wb-hud-pod.wb-hud-accent-error::before { background-color: var(--status-error); }
+
+html.dark .wb-hud-pod {
+    background: linear-gradient(135deg, rgba(17, 24, 39, 0.96) 0%, rgba(24, 34, 53, 0.92) 100%);
+    border-color: rgba(51, 67, 97, 0.8);
+}
+
+.wb-hud-pod.cursor-pointer:hover {
+    border-color: var(--brand-primary-border);
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-sm);
+}
+
+.wb-hud-pod.wb-hud-alert-active {
+    border-color: var(--status-error) !important;
+    background-color: var(--status-error-bg) !important;
+    box-shadow: 0 0 0 1px var(--status-error-border);
+}
+
+html.dark .wb-hud-pod.wb-hud-alert-active {
+    background: linear-gradient(135deg, rgba(69, 10, 26, 0.72) 0%, rgba(30, 14, 24, 0.92) 100%) !important;
+}
+
+/* Circular SVG Radial Gauge (Spacious 54px, single centered value, zero clipping) */
+.wb-hud-gauge {
+    position: relative;
+    width: 54px;
+    height: 54px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.wb-hud-svg {
+    width: 54px;
+    height: 54px;
+    transform: rotate(-90deg);
+}
+
+.wb-hud-track {
+    fill: none;
+    stroke: var(--border-default);
+    stroke-width: 4;
+}
+
+html.dark .wb-hud-track {
+    stroke: rgba(148, 163, 184, 0.16);
+}
+
+.wb-hud-ring {
+    fill: none;
+    stroke-width: 4;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 0.45s var(--ease-precision), stroke 0.25s ease;
+}
+
+.wb-hud-gauge-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    pointer-events: none;
+}
+
+.wb-hud-ring-num {
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    color: var(--text-primary);
+}
+
+/* HUD Right Telemetry Body */
+.wb-hud-body {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+}
+
+.wb-hud-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.wb-hud-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.wb-hud-value {
+    font-family: var(--font-display);
+    font-size: 1.375rem;
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.025em;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-primary);
+    white-space: nowrap;
+}
+
+.wb-hud-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    line-height: 1.2;
+}
+
+.wb-mini-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    display: inline-block;
+    flex-shrink: 0;
+}
+
+/* Pod 1: Clean Steady NVR Node Segments */
+.wb-hud-nodes {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    min-height: 12px;
+}
+
+.wb-hud-node {
+    height: 9px;
+    min-width: 14px;
+    flex: 0 1 18px;
+    border-radius: 3px;
+    transition: transform 0.14s ease;
+}
+
+.wb-hud-node:hover {
+    transform: scaleY(1.3);
+}
+
+.wb-hud-node.st-hdd {
+    background-color: #38bdf8;
+}
+
+.wb-hud-node.st-cam {
+    background-color: #4ade80;
+}
+
+.wb-hud-node.st-warn {
+    background-color: #fbbf24;
+}
+
+.wb-hud-node.st-off {
+    background-color: #fb7185;
+}
+
+/* Clean Steady Progress Bar (Camera Signal & HDD Capacity — zero shimmer/loading feel) */
+.wb-hud-cap-track {
+    width: 100%;
+    height: 6px;
+    border-radius: 999px;
+    background-color: var(--bg-subtle);
+    overflow: hidden;
+}
+
+.wb-hud-cap-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.45s var(--ease-precision), background-color 0.25s ease;
+}
+
+.wb-hud-value-compact {
+    font-size: 1.225rem;
+}
+
+/* Pod 3: Synology / macOS-Style Segmented Storage Usage Bar (Calm, Proportional, Zero Blink) */
+.wb-hdd-seg-bar {
+    display: flex;
+    align-items: stretch;
+    gap: 2px;
+    width: 100%;
+    height: 11px;
+    padding: 1.5px;
+    border-radius: 5px;
+    background-color: var(--bg-subtle);
+    border: 1px solid var(--border-default);
+    overflow: hidden;
+}
+
+html.dark .wb-hdd-seg-bar {
+    background-color: rgba(148, 163, 184, 0.1);
+    border-color: rgba(148, 163, 184, 0.2);
+}
+
+.wb-hdd-seg {
+    min-width: 3px;
+    height: 100%;
+    border-radius: 2.5px;
+    cursor: pointer;
+    transition: opacity 0.16s ease, filter 0.16s ease, transform 0.14s ease;
+}
+
+.wb-hdd-seg-bar:hover .wb-hdd-seg {
+    opacity: 0.72;
+}
+
+.wb-hdd-seg-bar .wb-hdd-seg:hover {
+    opacity: 1;
+    filter: brightness(1.08);
+    transform: scaleY(1.16);
+}
+
+.wb-hdd-seg-free {
+    min-width: 0;
+    height: 100%;
+    border-radius: 2.5px;
+    background-color: transparent;
+    transition: background-color 0.16s ease;
+}
+
+.wb-hdd-seg-free:hover {
+    background-color: rgba(148, 163, 184, 0.22);
+}
+
+.wb-hdd-legend {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.45rem;
+    font-size: 0.6875rem;
+    line-height: 1.25;
+    min-height: 15px;
+    color: var(--text-muted);
+    overflow: hidden;
+}
+
+.wb-hdd-legend-list {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+}
+
+.wb-hdd-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-width: 0;
+    color: var(--text-secondary);
+    cursor: pointer;
+}
+
+.wb-hdd-legend-item:hover {
+    color: var(--text-primary);
+}
+
+.wb-hdd-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 2px;
+    display: inline-block;
+    flex-shrink: 0;
+}
+
+.wb-hdd-dot-free {
+    background-color: transparent;
+    border: 1.5px solid var(--border-strong);
+}
+
+/* Gentle focus highlight when jumping to an NVR card from the Wallboard HDD bar */
+.wb-card-highlight {
+    border-color: var(--brand-primary) !important;
+    box-shadow: 0 0 0 2px var(--brand-primary-border) !important;
 }
 
 .storage-charts-fullscreen #wallboardOfflineTicker {

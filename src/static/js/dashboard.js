@@ -141,6 +141,19 @@ async function loadDashboardData(showLoading = true) {
         const uptimeEl = document.getElementById('kpiUptime');
         if (uptimeEl) uptimeEl.textContent = `${stats.system_uptime_percentage}%`;
 
+        // 5b. Vivid Fullscreen Wallboard Telemetry HUD
+        renderWallboardTelemetryHud(stats, breakdownItems, {
+            totalBytes,
+            usedBytes,
+            freeBytes,
+            totalG,
+            freeG,
+            pctUsed,
+            storageMonitoredCount,
+            cameraOnlyCount,
+            permDeniedCount: permDeniedNvrs.length,
+        });
+
         // 6. Tables & Alerts
         renderRecentAlerts(stats.recent_alerts || []);
         loadDashboardOfflineCameraLogs();
@@ -763,6 +776,418 @@ function _mergeCameraOverviewIntoDashboard(stats, breakdownItems, camOverview) {
         if (Number(camOverview.totals.configured) > 0) {
             stats.total_channels = Number(camOverview.totals.configured);
         }
+    }
+}
+
+// Soft enterprise palette for Synology / macOS-style Wallboard HDD segmented bar
+const WB_HDD_SEG_PALETTE = [
+    '#38bdf8', // Soft Sky
+    '#818cf8', // Soft Indigo
+    '#2dd4bf', // Soft Teal
+    '#a78bfa', // Soft Violet
+    '#fbbf24', // Soft Amber
+    '#fb923c', // Soft Orange
+    '#60a5fa', // Soft Blue
+    '#f472b6', // Soft Rose Pink
+    '#22d3ee', // Soft Cyan
+    '#fb7185', // Soft Coral
+];
+
+function _formatCompactGiB(val) {
+    const n = Number(val) || 0;
+    if (n >= 1000) return `${Math.round(n)}G`;
+    if (n >= 100) return `${n.toFixed(1).replace(/\.0$/, '')}G`;
+    return `${n.toFixed(2).replace(/\.00$/, '')}G`;
+}
+
+function _focusWallboardNvrCard(nvrId) {
+    if (!nvrId) return;
+    const card = document.getElementById(`cardNvrStorage_${nvrId}`);
+    if (!card) return;
+    card.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+    card.classList.add('wb-card-highlight');
+    if (card._wbHighlightTimer) clearTimeout(card._wbHighlightTimer);
+    card._wbHighlightTimer = setTimeout(() => {
+        card.classList.remove('wb-card-highlight');
+    }, 1600);
+}
+
+function _bindWbHddSegmentInteractions(barEl, legendEl) {
+    if (!barEl || barEl._wbHddBound) return;
+    barEl._wbHddBound = true;
+
+    const showReadout = (target) => {
+        if (!legendEl || !target) return;
+        const kind = target.dataset.segKind;
+        if (kind === 'nvr') {
+            const name = target.dataset.name || 'NVR';
+            const usedG = target.dataset.usedG || '--';
+            const totalG = target.dataset.totalG || '--';
+            const nvrPct = target.dataset.nvrPct || '0';
+            const sharePct = target.dataset.sharePct || '0';
+            const freeG = target.dataset.freeG || '--';
+            const color = target.dataset.color || '#38bdf8';
+            legendEl.innerHTML = `
+                <span class="inline-flex items-center gap-1.5 min-w-0 truncate">
+                    <span class="wb-hdd-dot" style="background-color: ${escapeHtml(color)};"></span>
+                    <strong class="ink-primary truncate">${escapeHtml(name)}</strong>
+                    <span class="font-mono ink-secondary truncate">${escapeHtml(usedG)}/${escapeHtml(totalG)} (${escapeHtml(nvrPct)}%)</span>
+                </span>
+                <span class="font-mono ink-muted whitespace-nowrap flex-shrink-0">Trống ${escapeHtml(freeG)} · ${escapeHtml(sharePct)}%</span>
+            `;
+        } else if (kind === 'free') {
+            const freeG = target.dataset.freeG || '--';
+            const totalG = target.dataset.totalG || '--';
+            const freePct = target.dataset.freePct || '0';
+            legendEl.innerHTML = `
+                <span class="inline-flex items-center gap-1.5 min-w-0 truncate">
+                    <span class="wb-hdd-dot wb-hdd-dot-free"></span>
+                    <strong class="ink-primary">Dung lượng còn trống</strong>
+                    <span class="font-mono ink-secondary truncate">${escapeHtml(freeG)} / ${escapeHtml(totalG)}</span>
+                </span>
+                <span class="font-mono ink-brand font-semibold whitespace-nowrap flex-shrink-0">${escapeHtml(freePct)}% trống</span>
+            `;
+        }
+    };
+
+    const restoreDefault = () => {
+        if (legendEl && legendEl._wbDefaultHtml !== undefined) {
+            legendEl.innerHTML = legendEl._wbDefaultHtml;
+        }
+    };
+
+    barEl.addEventListener('mouseover', (e) => {
+        const seg = e.target.closest('[data-seg-kind]');
+        if (seg) showReadout(seg);
+    });
+    barEl.addEventListener('mouseleave', restoreDefault);
+    barEl.addEventListener('click', (e) => {
+        const seg = e.target.closest('[data-nvr-id]');
+        if (seg && seg.dataset.nvrId) {
+            _focusWallboardNvrCard(Number(seg.dataset.nvrId));
+        }
+    });
+
+    if (legendEl && !legendEl._wbLegendBound) {
+        legendEl._wbLegendBound = true;
+        legendEl.addEventListener('click', (e) => {
+            const item = e.target.closest('[data-nvr-id]');
+            if (item && item.dataset.nvrId) {
+                _focusWallboardNvrCard(Number(item.dataset.nvrId));
+            }
+        });
+    }
+}
+
+function _setSvgRingPct(el, pct, color) {
+    if (!el) return;
+    const circumference = 144.51; // 2 * PI * 23
+    const clamped = Math.max(0, Math.min(100, Number(pct) || 0));
+    el.style.strokeDashoffset = (circumference * (1 - clamped / 100)).toFixed(2);
+    if (color) el.style.stroke = color;
+}
+
+function renderWallboardTelemetryHud(stats, breakdownItems, storageMeta) {
+    const hud = document.getElementById('wallboardTelemetryHud');
+    if (!hud || !stats) return;
+    if (storageMeta) AppState._lastWallboardHudMeta = storageMeta;
+    const effectiveMeta = storageMeta || AppState._lastWallboardHudMeta || {};
+
+    const isDark = document.documentElement.classList.contains('dark');
+    const items = Array.isArray(breakdownItems) ? breakdownItems : [];
+
+    // 1. NVR Fleet Pod + Live Per-NVR Status Node Strip
+    const totalNvrs = Number(stats.total_nvrs) || items.length;
+    const onlineNvrs = Number(stats.online_nvrs) || 0;
+    const warningNvrs = Number(stats.warning_nvrs) || 0;
+    const offlineNvrs = Number(stats.offline_nvrs) || 0;
+    const activeNvrs = Math.min(totalNvrs, onlineNvrs + warningNvrs);
+    const nvrPct = totalNvrs > 0 ? Math.round((activeNvrs / totalNvrs) * 100) : 100;
+    const nvrColor = offlineNvrs > 0 ? '#fb7185' : (warningNvrs > 0 ? '#fbbf24' : '#38bdf8');
+
+    _setSvgRingPct(document.getElementById('wbHudNvrRing'), nvrPct, nvrColor);
+    const nvrTotalEl = document.getElementById('wbHudNvrTotalVal');
+    const nvrOnEl = document.getElementById('wbHudNvrOnline');
+    const nvrOffEl = document.getElementById('wbHudNvrOffline');
+    const nvrSplitEl = document.getElementById('wbHudNvrSplit');
+    const nvrPod = document.getElementById('wbHudPodNvr');
+    if (nvrTotalEl) nvrTotalEl.textContent = String(totalNvrs);
+    if (nvrOnEl) nvrOnEl.textContent = String(onlineNvrs);
+    if (nvrOffEl) nvrOffEl.textContent = String(offlineNvrs);
+    if (nvrSplitEl) {
+        const sCnt = effectiveMeta.storageMonitoredCount !== undefined ? effectiveMeta.storageMonitoredCount : items.filter(i => i.check_storage !== false).length;
+        const cCnt = effectiveMeta.cameraOnlyCount !== undefined ? effectiveMeta.cameraOnlyCount : items.filter(i => i.check_storage === false).length;
+        nvrSplitEl.textContent = cCnt > 0
+            ? `${sCnt} Ổ cứng & Cam · ${cCnt} Chỉ Camera`
+            : `${sCnt} đầu ghi giám sát Ổ cứng & Camera`;
+    }
+    if (nvrPod) {
+        nvrPod.classList.remove('wb-hud-accent-brand', 'wb-hud-accent-warning', 'wb-hud-accent-error');
+        nvrPod.classList.add(offlineNvrs > 0 ? 'wb-hud-accent-error' : (warningNvrs > 0 ? 'wb-hud-accent-warning' : 'wb-hud-accent-brand'));
+    }
+
+    const nodesEl = document.getElementById('wbHudNvrNodes');
+    if (nodesEl) {
+        nodesEl.innerHTML = items.map(nvr => {
+            const st = (nvr.status || 'OFFLINE').toUpperCase();
+            const isStorage = nvr.check_storage !== false;
+            const hasCamFault = (Number(nvr.cameras_offline) || 0) > 0;
+            let cls = isStorage ? 'st-hdd' : 'st-cam';
+            if (st === 'OFFLINE' || st === 'ERROR' || hasCamFault) cls = 'st-off';
+            else if (st === 'WARNING') cls = 'st-warn';
+            const name = nvr.nvr_name || nvr.name || 'NVR';
+            const camTxt = `${Number(nvr.cameras_online) || 0}/${Number(nvr.cameras_configured) || 0} Cam`;
+            const roleTxt = isStorage ? 'Ổ cứng & Cam' : 'Chỉ Cam';
+            return `<span class="wb-hud-node ${cls}" title="${escapeHtml(`${name} (${roleTxt}) · ${st} · ${camTxt}`)}"></span>`;
+        }).join('');
+    }
+
+    // 2. Camera Signal & Fault Radar Pod
+    const totalCh = Number(stats.total_channels) || 0;
+    const offCam = Number(stats.offline_cameras) || 0;
+    const warnCam = Number(stats.warning_cameras) || 0;
+    const onCam = (stats.online_cameras !== undefined && stats.online_cameras !== null)
+        ? Number(stats.online_cameras)
+        : Math.max(0, totalCh - offCam - warnCam);
+    const camPct = totalCh > 0 ? Math.round((onCam / totalCh) * 1000) / 10 : 100;
+    const camRingColor = offCam > 0 ? '#fb7185' : (warnCam > 0 ? '#fbbf24' : '#34d399');
+
+    _setSvgRingPct(document.getElementById('wbHudCamRing'), camPct, camRingColor);
+    const camRingPctEl = document.getElementById('wbHudCamRingPct');
+    const camOffValEl = document.getElementById('wbHudCamOfflineVal');
+    const camRatioEl = document.getElementById('wbHudCamOnlineRatio');
+    const camPod = document.getElementById('wbHudPodCam');
+    const camIcon = document.getElementById('wbHudCamIcon');
+    const camBarFill = document.getElementById('wbHudCamBarFill');
+
+    if (camRingPctEl) camRingPctEl.textContent = totalCh > 0 ? `${Math.round(camPct)}%` : '--%';
+    if (camOffValEl) {
+        camOffValEl.textContent = `${offCam} Kênh`;
+        camOffValEl.className = `wb-hud-value ${offCam > 0 ? 'ink-error' : (warnCam > 0 ? 'ink-warning' : 'ink-online')}`;
+    }
+    if (camRatioEl) camRatioEl.textContent = `${onCam} / ${totalCh}`;
+    if (camIcon) {
+        camIcon.className = offCam > 0
+            ? 'ph ph-video-camera-slash text-sm ink-error'
+            : 'ph ph-video-camera text-sm ink-online';
+    }
+    if (camBarFill) {
+        camBarFill.style.width = `${totalCh > 0 ? camPct : 0}%`;
+        camBarFill.style.backgroundColor = camRingColor;
+    }
+    if (camPod) {
+        camPod.classList.toggle('wb-hud-alert-active', offCam > 0);
+        camPod.classList.remove('wb-hud-accent-online', 'wb-hud-accent-warning', 'wb-hud-accent-error');
+        camPod.classList.add(offCam > 0 ? 'wb-hud-accent-error' : (warnCam > 0 ? 'wb-hud-accent-warning' : 'wb-hud-accent-online'));
+    }
+
+    // 3. Storage Infrastructure Pod (Synology / macOS-Style Segmented Usage Bar)
+    const storageSegs = [];
+    let segTotalBytes = 0;
+    let segUsedBytes = 0;
+    items.forEach((nvr) => {
+        if (nvr.check_storage === false) return;
+        let nvrTot = Number(nvr.total_bytes) || 0;
+        let nvrUsed = Number(nvr.used_bytes) || 0;
+        if (nvrTot === 0 && Array.isArray(nvr.drives)) {
+            nvr.drives.forEach(d => {
+                nvrTot += (Number(d.total_bytes) || 0);
+                nvrUsed += (Number(d.used_bytes) || 0);
+            });
+        }
+        if (nvrTot === 0 && Number(nvr.total_space_g) > 0) {
+            nvrTot = Number(nvr.total_space_g) * (1024 ** 3);
+            const nvrFreeFromG = Number(nvr.free_space_g) || 0;
+            nvrUsed = Math.max(0, nvrTot - nvrFreeFromG * (1024 ** 3));
+        }
+        if (nvrTot > 0) {
+            nvrUsed = Math.max(0, Math.min(nvrTot, nvrUsed));
+            segTotalBytes += nvrTot;
+            segUsedBytes += nvrUsed;
+            storageSegs.push({
+                nvrId: nvr.nvr_id || nvr.id,
+                name: nvr.nvr_name || nvr.name || 'NVR',
+                totalBytes: nvrTot,
+                usedBytes: nvrUsed,
+                freeBytes: Math.max(0, nvrTot - nvrUsed),
+            });
+        }
+    });
+
+    const totalBytes = segTotalBytes > 0 ? segTotalBytes : (Number(effectiveMeta.totalBytes) || 0);
+    const usedBytes = segTotalBytes > 0 ? segUsedBytes : (Number(effectiveMeta.usedBytes) || 0);
+    const freeBytes = Math.max(0, totalBytes - usedBytes);
+    const totalGNum = totalBytes / (1024 ** 3);
+    const usedGNum = usedBytes / (1024 ** 3);
+    const freeGNum = freeBytes / (1024 ** 3);
+    const totalGFull = totalGNum.toFixed(2);
+    const usedGFull = usedGNum.toFixed(2);
+    const freeGFull = freeGNum.toFixed(2);
+    const pctUsed = totalBytes > 0 ? Math.min(100, Math.round((usedBytes / totalBytes) * 1000) / 10) : 0;
+    const pctFree = totalBytes > 0 ? Math.max(0, Math.round((freeBytes / totalBytes) * 1000) / 10) : 0;
+    const permDeniedCount = Number(effectiveMeta.permDeniedCount) || 0;
+    const hddErrCount = Number(stats.hdd_error_count) || 0;
+
+    const hddTheme = _getNvrChartTheme(pctFree, hddErrCount > 0 || (totalBytes === 0 && permDeniedCount > 0), isDark);
+    const hddRingColor = hddErrCount > 0 ? '#fb7185' : hddTheme.ring;
+
+    _setSvgRingPct(document.getElementById('wbHudHddRing'), totalBytes > 0 ? pctUsed : 0, hddRingColor);
+    const hddGaugeEl = document.getElementById('wbHudHddGauge');
+    const hddUsedPctEl = document.getElementById('wbHudHddUsedPct');
+    const hddUsedValEl = document.getElementById('wbHudHddUsedVal');
+    const hddTotalEl = document.getElementById('wbHudHddTotalVal');
+    const hddFreeEl = document.getElementById('wbHudHddFreeVal');
+    const hddSegmentsEl = document.getElementById('wbHudHddSegments');
+    const hddLegendEl = document.getElementById('wbHudHddLegend');
+    const hddBadgeEl = document.getElementById('wbHudHddBadge');
+    const hddPod = document.getElementById('wbHudPodHdd');
+
+    if (hddGaugeEl) {
+        hddGaugeEl.title = totalBytes > 0
+            ? `Đã sử dụng ${pctUsed}% (${usedGFull}G / ${totalGFull}G) · Còn trống ${pctFree}% (${freeGFull}G)`
+            : 'Chưa có dữ liệu dung lượng ổ cứng';
+    }
+    if (hddUsedPctEl) {
+        hddUsedPctEl.textContent = totalBytes > 0 ? `${Math.round(pctUsed)}%` : '--%';
+        hddUsedPctEl.style.color = totalBytes > 0 ? hddTheme.ink : '';
+    }
+    if (hddUsedValEl) {
+        hddUsedValEl.textContent = totalBytes > 0 ? _formatCompactGiB(usedGNum) : '--';
+    }
+    if (hddTotalEl) {
+        hddTotalEl.textContent = totalBytes > 0 ? `/ ${_formatCompactGiB(totalGNum)}` : '/ --';
+    }
+    if (hddFreeEl) {
+        hddFreeEl.textContent = totalBytes > 0
+            ? `Trống ${_formatCompactGiB(freeGNum)}`
+            : (permDeniedCount > 0 ? `${permDeniedCount} ĐG 403` : 'Trống: --');
+        hddFreeEl.style.color = totalBytes > 0 ? hddTheme.ink : '';
+    }
+
+    if (hddSegmentsEl && hddLegendEl) {
+        _bindWbHddSegmentInteractions(hddSegmentsEl, hddLegendEl);
+
+        if (totalBytes <= 0) {
+            hddSegmentsEl.innerHTML = '<span class="wb-hdd-seg-free" style="flex: 1 1 0%;"></span>';
+            const emptyLegend = permDeniedCount > 0
+                ? `<span class="ink-warning truncate">${permDeniedCount} đầu ghi thiếu quyền đọc ổ cứng (HTTP 403)</span>`
+                : '<span class="ink-muted truncate">Chưa có dữ liệu dung lượng ổ cứng</span>';
+            hddLegendEl._wbDefaultHtml = emptyLegend;
+            hddLegendEl.innerHTML = emptyLegend;
+        } else {
+            // Sort highest storage consumers first (Synology / macOS convention)
+            const activeSegs = storageSegs
+                .filter(s => s.usedBytes > 0)
+                .sort((a, b) => b.usedBytes - a.usedBytes)
+                .map((s, idx) => {
+                    const color = WB_HDD_SEG_PALETTE[idx % WB_HDD_SEG_PALETTE.length];
+                    const nvrUsedG = s.usedBytes / (1024 ** 3);
+                    const nvrTotG = s.totalBytes / (1024 ** 3);
+                    const nvrFreeG = s.freeBytes / (1024 ** 3);
+                    const nvrPct = s.totalBytes > 0 ? Math.round((s.usedBytes / s.totalBytes) * 1000) / 10 : 0;
+                    const sharePct = Math.round((s.usedBytes / totalBytes) * 1000) / 10;
+                    return {
+                        ...s,
+                        color,
+                        nvrPct,
+                        sharePct,
+                        usedCompact: _formatCompactGiB(nvrUsedG),
+                        totalCompact: _formatCompactGiB(nvrTotG),
+                        freeCompact: _formatCompactGiB(nvrFreeG),
+                        usedFull: nvrUsedG.toFixed(1),
+                        totalFull: nvrTotG.toFixed(1),
+                        freeFull: nvrFreeG.toFixed(1),
+                    };
+                });
+
+            const segHtmlParts = activeSegs.map((s) => {
+                const weight = Math.max(1, Math.round((s.usedBytes / totalBytes) * 10000));
+                const tip = `${s.name}: Đã dùng ${s.usedFull}G / ${s.totalFull}G (${s.nvrPct}%) · Chiếm ${s.sharePct}% hệ thống · Trống ${s.freeFull}G — Bấm để xem đầu ghi`;
+                return `<span class="wb-hdd-seg" style="flex: ${weight} 1 0%; background-color: ${s.color};" data-seg-kind="nvr" data-nvr-id="${s.nvrId}" data-name="${escapeHtml(s.name)}" data-used-g="${escapeHtml(s.usedCompact)}" data-total-g="${escapeHtml(s.totalCompact)}" data-free-g="${escapeHtml(s.freeCompact)}" data-nvr-pct="${s.nvrPct}" data-share-pct="${s.sharePct}" data-color="${s.color}" title="${escapeHtml(tip)}"></span>`;
+            });
+
+            if (freeBytes > 0) {
+                const freeWeight = Math.max(1, Math.round((freeBytes / totalBytes) * 10000));
+                const freeTip = `Dung lượng còn trống: ${freeGFull}G / ${totalGFull}G (${pctFree}%)`;
+                segHtmlParts.push(
+                    `<span class="wb-hdd-seg-free" style="flex: ${freeWeight} 1 0%;" data-seg-kind="free" data-free-g="${escapeHtml(_formatCompactGiB(freeGNum))}" data-total-g="${escapeHtml(_formatCompactGiB(totalGNum))}" data-free-pct="${pctFree}" title="${escapeHtml(freeTip)}"></span>`
+                );
+            }
+            hddSegmentsEl.innerHTML = segHtmlParts.join('');
+
+            // Build concise matching micro-legend (top 3 consumers + remaining count + Free %)
+            let defaultLegendHtml = '';
+            if (activeSegs.length === 0) {
+                defaultLegendHtml = `
+                    <span class="inline-flex items-center gap-1.5 ink-muted">
+                        <span class="wb-hdd-dot wb-hdd-dot-free"></span>
+                        <span>Toàn bộ dung lượng còn trống</span>
+                    </span>
+                    <span class="font-mono ink-brand font-semibold whitespace-nowrap">100% trống</span>
+                `;
+            } else {
+                const maxShow = 3;
+                const shown = activeSegs.slice(0, maxShow);
+                const extra = activeSegs.length - shown.length;
+                const itemsHtml = shown.map((s) => {
+                    const shortName = s.name.length > 9 ? `${s.name.slice(0, 8)}…` : s.name;
+                    return `<span class="wb-hdd-legend-item" data-nvr-id="${s.nvrId}" title="${escapeHtml(`${s.name}: Đã dùng ${s.usedFull}G (${s.nvrPct}%) — Bấm để xem đầu ghi`)}"><span class="wb-hdd-dot" style="background-color: ${s.color};"></span><span class="truncate">${escapeHtml(shortName)}</span><span class="font-mono opacity-80">${Math.round(s.nvrPct)}%</span></span>`;
+                }).join('');
+                const extraHtml = extra > 0 ? `<span class="font-mono ink-muted">+${extra}</span>` : '';
+                defaultLegendHtml = `
+                    <span class="wb-hdd-legend-list">${itemsHtml}${extraHtml}</span>
+                    <span class="inline-flex items-center gap-1 font-mono ink-muted whitespace-nowrap flex-shrink-0">
+                        <span class="wb-hdd-dot wb-hdd-dot-free"></span>
+                        <span>Trống ${Math.round(pctFree)}%</span>
+                    </span>
+                `;
+            }
+            hddLegendEl._wbDefaultHtml = defaultLegendHtml;
+            hddLegendEl.innerHTML = defaultLegendHtml;
+        }
+    }
+
+    if (hddBadgeEl) {
+        if (hddErrCount > 0) {
+            hddBadgeEl.className = 'badge badge-offline text-[10.5px] py-0 px-1.5';
+            hddBadgeEl.textContent = `${hddErrCount} Ổ LỖI`;
+        } else if (permDeniedCount > 0) {
+            hddBadgeEl.className = 'badge badge-warning text-[10.5px] py-0 px-1.5';
+            hddBadgeEl.textContent = `${permDeniedCount} ĐG 403`;
+        } else {
+            hddBadgeEl.className = 'badge badge-online text-[10.5px] py-0 px-1.5';
+            hddBadgeEl.textContent = 'Hoạt động tốt';
+        }
+    }
+    if (hddPod) {
+        hddPod.classList.remove('wb-hud-accent-sky', 'wb-hud-accent-warning', 'wb-hud-accent-error');
+        hddPod.classList.add(hddErrCount > 0 ? 'wb-hud-accent-error' : (permDeniedCount > 0 || pctFree < 20 ? 'wb-hud-accent-warning' : 'wb-hud-accent-sky'));
+    }
+
+    // 4. System Availability Pod (Calm, steady)
+    const uptimeVal = Number(stats.system_uptime_percentage);
+    const uptimePct = Number.isFinite(uptimeVal) ? uptimeVal : 100;
+    const uptimeColor = uptimePct >= 95 ? '#34d399' : (uptimePct >= 80 ? '#fbbf24' : '#fb7185');
+    const uptimeInk = uptimePct >= 95 ? 'ink-online' : (uptimePct >= 80 ? 'ink-warning' : 'ink-error');
+
+    _setSvgRingPct(document.getElementById('wbHudUptimeRing'), uptimePct, uptimeColor);
+    const upValEl = document.getElementById('wbHudUptimeVal');
+    const upStateEl = document.getElementById('wbHudUptimeState');
+    const upHeartEl = document.getElementById('wbHudHeartIcon');
+    const upPod = document.getElementById('wbHudPodUptime');
+
+    if (upValEl) {
+        upValEl.textContent = `${uptimePct}%`;
+        upValEl.className = `wb-hud-value ${uptimeInk}`;
+    }
+    if (upStateEl) {
+        upStateEl.textContent = uptimePct >= 95 ? 'Ổn định 24/7' : (uptimePct >= 80 ? 'Cần theo dõi' : 'Gián đoạn');
+        upStateEl.className = `badge text-[10.5px] py-0 px-1.5 ${uptimePct >= 95 ? 'badge-online' : (uptimePct >= 80 ? 'badge-warning' : 'badge-offline')}`;
+    }
+    if (upHeartEl) upHeartEl.className = `ph ph-shield-check text-xl ${uptimeInk}`;
+    if (upPod) {
+        upPod.classList.remove('wb-hud-accent-online', 'wb-hud-accent-warning', 'wb-hud-accent-error');
+        upPod.classList.add(uptimePct >= 95 ? 'wb-hud-accent-online' : (uptimePct >= 80 ? 'wb-hud-accent-warning' : 'wb-hud-accent-error'));
     }
 }
 
@@ -1453,6 +1878,11 @@ function renderDashboardNvrStorage(items) {
         }
         _updateDashCardCameraSection(item);
     });
+
+    // Sync Wallboard Telemetry HUD theme colors whenever charts re-render (e.g. Light/Dark toggle)
+    if (AppState.dashboardStats && AppState._lastWallboardHudMeta) {
+        renderWallboardTelemetryHud(AppState.dashboardStats, allItems, AppState._lastWallboardHudMeta);
+    }
 
     // Independent pagination bars (hidden automatically in Fullscreen Wallboard)
     renderPaginationBar('dashNvrStoragePaginationBar', {
