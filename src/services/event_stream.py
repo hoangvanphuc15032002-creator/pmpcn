@@ -65,9 +65,13 @@ class DahuaEventStreamManager:
         self._running = False
         logger.info("Stopping all Dahua event streams...")
 
-        for nvr_id, task in list(self._tasks.items()):
+        tasks = list(self._tasks.values())
+        for task in tasks:
             if not task.done():
                 task.cancel()
+
+        if tasks:
+            await asyncio.gather(*tasks, return_exceptions=True)
 
         self._tasks.clear()
         self._nvr_configs.clear()
@@ -171,9 +175,10 @@ class DahuaEventStreamManager:
 
                 logger.debug("Connecting eventManager stream for NVR #%d '%s' (%s:%s)...", nvr_id, name, ip, port)
 
+                # Read timeout 35s (> 3x 10s heartbeat) detects dead/half-open TCP sockets and triggers reconnect
                 async with httpx.AsyncClient(
                     auth=auth,
-                    timeout=httpx.Timeout(connect=10.0, read=None, write=10.0, pool=None),
+                    timeout=httpx.Timeout(connect=10.0, read=35.0, write=10.0, pool=None),
                     verify=False,
                 ) as client:
                     async with client.stream("GET", url) as response:
@@ -656,13 +661,17 @@ class DahuaEventStreamManager:
         self._subscribers.discard(q)
 
     async def broadcast(self, data: Dict[str, Any]) -> None:
-        """Broadcast event to all subscribed web clients."""
+        """Broadcast event to all subscribed web clients (evicting oldest item on backpressure)."""
         dead_queues = set()
         for q in list(self._subscribers):
             try:
                 q.put_nowait(data)
             except asyncio.QueueFull:
-                dead_queues.add(q)
+                try:
+                    q.get_nowait()
+                    q.put_nowait(data)
+                except Exception:
+                    dead_queues.add(q)
             except Exception:
                 dead_queues.add(q)
 

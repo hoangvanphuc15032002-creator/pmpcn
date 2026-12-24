@@ -7,7 +7,7 @@ from arq.connections import RedisSettings
 from sqlalchemy import select
 
 from src.core.config import settings
-from src.core.database import close_db, engine, get_async_session
+from src.core.database import close_db, engine, get_async_session, init_db
 from src.models.nvr import NVR
 from src.services.nvr_poller import poll_all_nvrs, poll_single_nvr
 
@@ -54,11 +54,12 @@ async def poll_single_nvr_job(ctx: Dict[Any, Any], nvr_id: int) -> Dict[str, Any
 
 
 async def startup(ctx: Dict[Any, Any]) -> None:
-    """Worker startup hook: initializes connections and resources."""
+    """Worker startup hook: validates production security and initializes DB resources."""
+    settings.validate_production_security()
     logger.info("Starting up arq worker for NVR Management System...")
     logger.info("Redis target: %s", settings.REDIS_URL)
     logger.info("Cron poll interval: every %d minutes", settings.NVR_POLL_INTERVAL_MINUTES)
-    # Ping DB connection
+    await init_db()
     async with engine.begin() as conn:
         logger.info("Database connection established for arq worker.")
 

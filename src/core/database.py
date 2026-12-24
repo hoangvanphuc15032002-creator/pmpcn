@@ -2,7 +2,7 @@ from contextlib import asynccontextmanager
 import logging
 from typing import AsyncGenerator, Optional
 
-from sqlalchemy import inspect, text
+from sqlalchemy import event, inspect, text
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -25,20 +25,45 @@ _engine: Optional[AsyncEngine] = None
 _async_session_factory: Optional[async_sessionmaker[AsyncSession]] = None
 
 
+def _configure_sqlite_connection(dbapi_conn, _connection_record, *, is_memory: bool) -> None:
+    """Enable foreign keys, busy timeout, and WAL mode on SQLite connections."""
+    cursor = dbapi_conn.cursor()
+    try:
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.execute("PRAGMA busy_timeout=5000")
+        if not is_memory:
+            cursor.execute("PRAGMA journal_mode=WAL")
+            cursor.execute("PRAGMA synchronous=NORMAL")
+    finally:
+        cursor.close()
+
+
 def get_engine() -> AsyncEngine:
     """Lazily initialize and return the global AsyncEngine."""
     global _engine
     if _engine is None:
+        db_url = settings.DATABASE_URL or ""
+        is_sqlite = "sqlite" in db_url
         kwargs = {
             "echo": settings.DEBUG and settings.ENVIRONMENT == "development",
             "future": True,
             "pool_pre_ping": True,
         }
-        # SQLite does not support pool_size or max_overflow
-        if settings.DATABASE_URL and "sqlite" not in settings.DATABASE_URL:
+        if is_sqlite:
+            kwargs["connect_args"] = {"timeout": 15}
+        else:
+            # SQLite does not support pool_size or max_overflow
             kwargs["pool_size"] = 10
             kwargs["max_overflow"] = 20
-        _engine = create_async_engine(settings.DATABASE_URL, **kwargs)
+
+        _engine = create_async_engine(db_url, **kwargs)
+        if is_sqlite:
+            is_memory = ":memory:" in db_url
+            event.listen(
+                _engine.sync_engine,
+                "connect",
+                lambda conn, rec: _configure_sqlite_connection(conn, rec, is_memory=is_memory),
+            )
     return _engine
 
 

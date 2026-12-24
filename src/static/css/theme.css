@@ -499,7 +499,171 @@ html:not(.dark) .bg-rose-600 * {
 }
 
 /* =============================================================================
-   FULLSCREEN WALLBOARD MODE — Unified NVR Storage + Camera on ONE Screen
+   2-ZONE FLEET WORKSPACE & FULLSCREEN WALLBOARD MODE (15–22+ NVRs on ONE Screen)
+   Zone A: Storage + Camera NVRs | Zone B: Compact Camera-Only NVRs
+   ============================================================================= */
+.dash-fleet-workspace {
+    display: flex;
+    flex-direction: column;
+    gap: 1.125rem;
+    padding: 1rem;
+}
+
+.dash-fleet-zone {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.dash-fleet-zone-camonly {
+    padding-top: 1rem;
+    border-top: 1px dashed var(--border-medium);
+}
+
+.dash-zone-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    padding: 0.45rem 0.75rem;
+    border-radius: var(--radius-sm);
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-default);
+}
+
+.dash-zone-accent {
+    width: 4px;
+    height: 16px;
+    border-radius: 2px;
+    flex-shrink: 0;
+}
+
+.dash-zone-accent-storage {
+    background-color: var(--brand-primary);
+}
+
+.dash-zone-accent-camonly {
+    background-color: var(--status-online);
+}
+
+.dash-zone-title {
+    font-family: var(--font-display);
+    font-size: 0.9375rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--text-primary);
+}
+
+/* Balanced Centered Flex Grids with Dynamic Column Counts (--grid-cols set by JS) */
+.nvr-storage-grid,
+.nvr-camonly-grid {
+    --grid-gap: 0.875rem;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--grid-gap);
+}
+
+.nvr-camonly-grid {
+    --grid-gap: 0.75rem;
+}
+
+.nvr-storage-card,
+.nvr-camonly-card {
+    width: 100%;
+    transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.nvr-storage-card:hover,
+.nvr-camonly-card:hover {
+    border-color: var(--border-medium);
+}
+
+.nvr-storage-card.nvr-card-cam-fault,
+.nvr-camonly-card.nvr-card-cam-fault {
+    border-color: var(--status-error-border) !important;
+    box-shadow: inset 0 3px 0 0 var(--status-error), var(--shadow-xs);
+}
+
+.nvr-camonly-card.nvr-card-offline {
+    border-color: var(--status-error-border) !important;
+    box-shadow: inset 0 3px 0 0 var(--status-error), var(--shadow-xs);
+}
+
+.nvr-storage-donut-wrap {
+    width: 92px;
+    height: 92px;
+}
+
+/* Camera-Only Card Mini Health Progress Track */
+.camonly-health-track {
+    width: 100%;
+    height: 4px;
+    border-radius: 999px;
+    background-color: var(--bg-subtle);
+    overflow: hidden;
+}
+
+.camonly-health-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.35s var(--ease-precision), background-color 0.25s ease;
+}
+
+/* Responsive Card Widths (Normal Dashboard) */
+@media (min-width: 640px) {
+    .nvr-storage-card,
+    .nvr-camonly-card {
+        width: calc(50% - (var(--grid-gap) / 2));
+    }
+}
+
+@media (min-width: 1024px) {
+    .nvr-storage-grid[data-cols="3"] .nvr-storage-card {
+        width: calc((100% - (2 * var(--grid-gap))) / 3);
+    }
+    .nvr-storage-grid[data-cols="4"] .nvr-storage-card,
+    .nvr-storage-grid:not([data-cols]) .nvr-storage-card {
+        width: calc((100% - (3 * var(--grid-gap))) / 4);
+    }
+    .nvr-storage-grid[data-cols="5"] .nvr-storage-card {
+        width: calc((100% - (3 * var(--grid-gap))) / 4);
+    }
+
+    .nvr-camonly-grid[data-cols="3"] .nvr-camonly-card {
+        width: calc((100% - (2 * var(--grid-gap))) / 3);
+    }
+    .nvr-camonly-grid[data-cols="4"] .nvr-camonly-card,
+    .nvr-camonly-grid:not([data-cols]) .nvr-camonly-card {
+        width: calc((100% - (2 * var(--grid-gap))) / 3);
+    }
+    .nvr-camonly-grid[data-cols="5"] .nvr-camonly-card {
+        width: calc((100% - (2 * var(--grid-gap))) / 3);
+    }
+}
+
+@media (min-width: 1360px) {
+    .nvr-camonly-grid[data-cols="4"] .nvr-camonly-card,
+    .nvr-camonly-grid:not([data-cols]) .nvr-camonly-card {
+        width: calc((100% - (3 * var(--grid-gap))) / 4);
+    }
+    .nvr-camonly-grid[data-cols="5"] .nvr-camonly-card {
+        width: calc((100% - (3 * var(--grid-gap))) / 4);
+    }
+}
+
+@media (min-width: 1620px) {
+    .nvr-storage-grid[data-cols="5"] .nvr-storage-card {
+        width: calc((100% - (4 * var(--grid-gap))) / 5);
+    }
+    .nvr-camonly-grid[data-cols="5"] .nvr-camonly-card {
+        width: calc((100% - (4 * var(--grid-gap))) / 5);
+    }
+}
+
+/* =============================================================================
+   FULLSCREEN WALLBOARD MODE — All 15+ NVRs (Zone A + Zone B) on ONE Screen
    ============================================================================= */
 body.storage-wallboard-active .app-sidebar,
 body.storage-wallboard-active .top-header,
@@ -540,12 +704,13 @@ body.storage-wallboard-active #modalPollingSettings {
 }
 
 .storage-charts-fullscreen #wallboardHeaderBar {
-    padding: 0.65rem 1.25rem !important;
+    padding: 0.45rem 1rem !important;
     background-color: var(--bg-surface) !important;
     flex-shrink: 0;
 }
 
-.storage-charts-fullscreen .wallboard-subtitle {
+.storage-charts-fullscreen .wallboard-subtitle,
+.storage-charts-fullscreen #dashFleetFilterBar {
     display: none !important;
 }
 
@@ -555,64 +720,98 @@ body.storage-wallboard-active #modalPollingSettings {
 }
 
 .storage-charts-fullscreen #wallboardOfflineTicker {
-    padding: 0.45rem 1.25rem !important;
+    padding: 0.35rem 1rem !important;
     flex-shrink: 0;
 }
 
 .storage-charts-fullscreen #dashboardNvrStorageGrid {
     flex: 1 1 auto;
-    align-content: flex-start;
-    align-content: safe center;
-    padding: 0.75rem 1.25rem;
-    gap: 0.75rem;
+    padding: 0.6rem 0.9rem 0.75rem !important;
+    gap: 0.65rem !important;
+    justify-content: safe center;
+}
+
+.storage-charts-fullscreen .dash-fleet-zone {
+    gap: 0.45rem !important;
+}
+
+.storage-charts-fullscreen .dash-fleet-zone-camonly {
+    padding-top: 0.55rem !important;
+}
+
+.storage-charts-fullscreen .dash-zone-header {
+    padding: 0.28rem 0.65rem !important;
+}
+
+.storage-charts-fullscreen .dash-zone-title {
+    font-size: 0.8125rem !important;
+}
+
+.storage-charts-fullscreen .nvr-storage-grid {
+    --grid-gap: 0.55rem;
+}
+
+.storage-charts-fullscreen .nvr-camonly-grid {
+    --grid-gap: 0.5rem;
 }
 
 .storage-charts-fullscreen .nvr-storage-card {
-    padding: 0.7rem 0.85rem !important;
+    padding: 0.55rem 0.7rem !important;
+    gap: 0.4rem !important;
 }
 
-.storage-charts-fullscreen #dashNvrStoragePaginationBar:empty,
-.storage-charts-fullscreen #dashNvrStoragePaginationBar.wallboard-single-page {
+.storage-charts-fullscreen .nvr-storage-card-header {
+    padding-bottom: 0.35rem !important;
+}
+
+.storage-charts-fullscreen .nvr-storage-donut-wrap {
+    width: 74px !important;
+    height: 74px !important;
+}
+
+.storage-charts-fullscreen .nvr-storage-card-footer,
+.storage-charts-fullscreen .nvr-camonly-card-footer,
+.storage-charts-fullscreen .nvr-storage-cam-label-row {
     display: none !important;
 }
 
-/* Balanced Centered Flex Grid for Unified NVR + Camera Cards (4 top + 3 centered bottom) */
-.nvr-storage-grid {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 0.875rem;
+.storage-charts-fullscreen .nvr-camonly-card {
+    padding: 0.48rem 0.62rem !important;
+    gap: 0.32rem !important;
 }
 
-.nvr-storage-card {
-    width: 100%;
-    transition: border-color 0.16s ease, box-shadow 0.16s ease;
+.storage-charts-fullscreen .dash-cam-led-grid {
+    gap: 2px !important;
 }
 
-.nvr-storage-card:hover {
-    border-color: var(--border-medium);
+.storage-charts-fullscreen .dash-cam-led {
+    height: 15px !important;
+    font-size: 8.5px !important;
 }
 
-.nvr-storage-card.nvr-card-cam-fault {
-    border-color: var(--status-error-border) !important;
-    box-shadow: inset 0 3px 0 0 var(--status-error), var(--shadow-xs);
+.storage-charts-fullscreen .nvr-fault-strip {
+    min-height: 22px !important;
+    padding: 0.15rem 0.45rem !important;
+    font-size: 11px !important;
 }
 
-@media (min-width: 640px) {
-    .nvr-storage-card {
-        width: calc(50% - 0.4375rem);
+.storage-charts-fullscreen #dashNvrStoragePaginationBar,
+.storage-charts-fullscreen #dashNvrCamOnlyPaginationBar {
+    display: none !important;
+}
+
+@media (min-width: 1200px) {
+    .storage-charts-fullscreen .nvr-camonly-grid[data-cols="4"] .nvr-camonly-card {
+        width: calc((100% - (3 * var(--grid-gap))) / 4);
     }
-    .storage-charts-fullscreen .nvr-storage-card {
-        width: calc(50% - 0.375rem);
+    .storage-charts-fullscreen .nvr-camonly-grid[data-cols="5"] .nvr-camonly-card {
+        width: calc((100% - (4 * var(--grid-gap))) / 5);
     }
 }
 
-@media (min-width: 1024px) {
-    .nvr-storage-card {
-        width: calc(25% - 0.65625rem);
-    }
-    .storage-charts-fullscreen .nvr-storage-card {
-        width: calc(25% - 0.5625rem);
+@media (min-width: 1680px) {
+    .storage-charts-fullscreen .nvr-camonly-grid[data-cols="6"] .nvr-camonly-card {
+        width: calc((100% - (5 * var(--grid-gap))) / 6);
     }
 }
 

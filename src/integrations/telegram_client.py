@@ -65,10 +65,15 @@ class TelegramClient:
         custom_chat_id: Optional[str] = None,
     ) -> bool:
         """Send formatted message to configured Telegram chat."""
-        creds = await self.get_credentials()
-        bot_token = custom_bot_token or creds["bot_token"]
-        chat_id = custom_chat_id or creds["chat_id"]
-        is_enabled = creds["enabled"] if not custom_bot_token else True
+        if custom_bot_token and custom_chat_id:
+            bot_token = custom_bot_token
+            chat_id = custom_chat_id
+            is_enabled = True
+        else:
+            creds = await self.get_credentials()
+            bot_token = custom_bot_token or creds["bot_token"]
+            chat_id = custom_chat_id or creds["chat_id"]
+            is_enabled = creds["enabled"] if not custom_bot_token else True
 
         if not is_enabled:
             logger.debug("Telegram alerting is disabled or not configured; skipping notification.")

@@ -7,6 +7,7 @@ from sqlalchemy.orm import selectinload
 
 from src.api.dependencies import get_db, require_manager_or_above
 from src.core.exceptions import EntityNotFoundError
+from src.core.time_utils import to_utc_iso
 from src.models.camera import Camera
 from src.models.event_log import EventLog, EventSeverity, EventType
 from src.models.nvr import NVR, NVRStatus
@@ -451,7 +452,7 @@ def _serialize_camera_offline_event(event: EventLog, nvr_name: Optional[str], nv
         "details": details,
         "is_resolved": event.is_resolved,
         "telegram_sent": bool(details.get("telegram_sent", False)),
-        "created_at": event.created_at.isoformat() if event.created_at else None,
+        "created_at": to_utc_iso(event.created_at),
         "source": row_source,
     }
 
@@ -598,8 +599,8 @@ async def get_active_offline_cameras(
                 "status": c.status,
                 "raw_state": getattr(c, "raw_state", None) or "",
                 "device_type": c.device_type or "",
-                "last_seen_at": c.last_seen_at.isoformat() if c.last_seen_at else None,
-                "last_polled_at": c.last_polled_at.isoformat() if c.last_polled_at else None,
+                "last_seen_at": to_utc_iso(c.last_seen_at),
+                "last_polled_at": to_utc_iso(c.last_polled_at),
             })
 
     # Fallback for NVRs without synced Camera rows yet

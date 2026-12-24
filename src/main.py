@@ -119,12 +119,13 @@ app = FastAPI(
 # Exception handlers
 app.add_exception_handler(AppException, app_exception_handler)
 
-# CORS Middleware
+# CORS Middleware (never combine wildcard '*' with allow_credentials=True)
 origins = settings.CORS_ORIGINS if isinstance(settings.CORS_ORIGINS, list) else ["*"]
+allow_creds = "*" not in origins
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
-    allow_credentials=True,
+    allow_credentials=allow_creds,
     allow_methods=["*"],
     allow_headers=["*"],
 )

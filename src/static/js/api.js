@@ -49,9 +49,20 @@ async function apiRequest(endpoint, options = {}, maybeBody = null) {
             return null;
         }
 
-        const data = await response.json();
+        const rawText = await response.text();
+        let data = null;
+        if (rawText) {
+            try {
+                data = JSON.parse(rawText);
+            } catch {
+                data = null;
+            }
+        }
+
         if (!response.ok) {
-            const errorMsg = data.detail || (data.error && data.error.message) || `Yêu cầu thất bại (HTTP ${response.status})`;
+            const errorMsg = (data && (data.detail || (data.error && data.error.message)))
+                || (rawText && rawText.trim().length <= 160 && !rawText.trim().startsWith('<') ? rawText.trim() : null)
+                || `Máy chủ phản hồi lỗi (HTTP ${response.status})`;
             throw new Error(errorMsg);
         }
 

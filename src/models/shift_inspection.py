@@ -2,7 +2,7 @@ from datetime import date, datetime
 from enum import Enum as PyEnum
 from typing import Optional
 
-from sqlalchemy import BigInteger, Boolean, Date, DateTime, Enum, Float, ForeignKey, Integer, String, Text, func
+from sqlalchemy import BigInteger, Boolean, Date, DateTime, Enum, Float, ForeignKey, Index, Integer, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from src.core.database import Base
@@ -25,6 +25,9 @@ class ShiftInspection(Base):
     """Records HDD capacity checks and shift sufficiency predictions for each NVR."""
 
     __tablename__ = "shift_inspections"
+    __table_args__ = (
+        Index("uq_shift_date_type_nvr", "inspection_date", "shift_type", "nvr_id", unique=True),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     inspection_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
@@ -75,7 +78,7 @@ class ShiftInspection(Base):
     )
 
     # Relationship
-    nvr: Mapped["NVR"] = relationship("NVR")
+    nvr: Mapped["NVR"] = relationship("NVR", back_populates="shift_inspections")
 
     def __repr__(self) -> str:
         return (

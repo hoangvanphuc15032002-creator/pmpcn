@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, func
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from src.core.database import Base
@@ -11,6 +11,9 @@ class Camera(Base):
     """Camera channel configured on a Dahua NVR."""
 
     __tablename__ = "cameras"
+    __table_args__ = (
+        Index("uq_cameras_nvr_channel", "nvr_id", "channel_no", unique=True),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     nvr_id: Mapped[int] = mapped_column(

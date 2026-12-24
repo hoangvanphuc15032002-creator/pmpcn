@@ -49,7 +49,7 @@
                 </span>
             </div>
         </div>
-        <div class="text-caption">Đầu ghi Dahua đang quản lý tập trung</div>
+        <div id="kpiNvrGroupSplit" class="text-caption">Đầu ghi Dahua đang quản lý tập trung</div>
     </div>
 
     <!-- KPI 2: Live Offline Cameras (Actionable Drilldown) -->
@@ -166,21 +166,40 @@
         </div>
     </div>
 
-    <!-- Compact Storage % Color Rule Legend (Visible in both Dashboard & Wallboard) -->
-    <div id="wallboardLegendBar" class="px-5 py-1.5 border-b flex flex-wrap items-center justify-between gap-2 text-xs"
+    <!-- Normal-View Quick Group Filter & Search Bar (Auto-hidden in Fullscreen Wallboard so ALL NVRs display together) -->
+    <div id="dashFleetFilterBar" class="px-5 py-2.5 border-b flex flex-wrap items-center justify-between gap-2.5"
         style="background-color: var(--bg-subtle); border-color: var(--border-default);">
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 ink-secondary">
-            <span class="font-semibold ink-primary">Mức trống ổ cứng:</span>
-            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background-color: #38bdf8;"></span><span>&ge;70% Rất dư</span></span>
-            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background-color: #818cf8;"></span><span>40–69% Ổn định</span></span>
-            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background-color: #facc15;"></span><span>20–39% Lưu ý</span></span>
-            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background-color: #fb923c;"></span><span>10–19% Sắp đầy</span></span>
-            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background-color: #fb7185;"></span><span>&lt;10% Nguy cấp</span></span>
+        <div class="segmented-control flex-wrap" role="tablist" aria-label="Lọc nhóm đầu ghi">
+            <button type="button" id="dashFilterBtnAll" onclick="setDashboardFleetFilter('all')" class="segmented-btn active">
+                <span>Tất cả</span>
+                <span id="dashFilterCountAll" class="font-mono text-xs px-1.5 py-0.2 rounded" style="background-color: var(--bg-subtle);">0</span>
+            </button>
+            <button type="button" id="dashFilterBtnStorage" onclick="setDashboardFleetFilter('storage')" class="segmented-btn">
+                <i class="ph ph-hard-drives text-sm"></i>
+                <span>Ổ cứng &amp; Camera</span>
+                <span id="dashFilterCountStorage" class="font-mono text-xs px-1.5 py-0.2 rounded" style="background-color: var(--bg-subtle);">0</span>
+            </button>
+            <button type="button" id="dashFilterBtnCamOnly" onclick="setDashboardFleetFilter('camera_only')" class="segmented-btn">
+                <i class="ph ph-video-camera text-sm"></i>
+                <span>Chỉ Camera</span>
+                <span id="dashFilterCountCamOnly" class="font-mono text-xs px-1.5 py-0.2 rounded" style="background-color: var(--bg-subtle);">0</span>
+            </button>
+            <button type="button" id="dashFilterBtnFault" onclick="setDashboardFleetFilter('fault')" class="segmented-btn">
+                <i class="ph ph-warning-circle text-sm"></i>
+                <span>Sự cố</span>
+                <span id="dashFilterCountFault" class="font-mono text-xs px-1.5 py-0.2 rounded" style="background-color: var(--bg-subtle);">0</span>
+            </button>
         </div>
-        <div class="hidden md:flex items-center gap-3 ink-muted">
-            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background-color: #4ade80;"></span><span>Cam Online</span></span>
-            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background-color: #fb7185;"></span><span>Cam Mất hình</span></span>
-            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background-color: var(--border-medium);"></span><span>Kênh trống</span></span>
+
+        <div class="relative w-full sm:w-64">
+            <input type="text" id="dashFleetSearchInput" oninput="onDashboardFleetSearch(this.value)"
+                placeholder="Tìm tên đầu ghi, IP, vị trí..."
+                class="form-input input-sm pl-8 pr-7">
+            <i class="ph ph-magnifying-glass absolute left-2.5 top-2.5 ink-muted text-sm"></i>
+            <button type="button" id="btnClearDashFleetSearch" onclick="clearDashboardFleetSearch()"
+                class="hidden absolute right-2 top-2 ink-muted hover:ink-primary p-0.5" title="Xóa tìm kiếm">
+                <i class="ph ph-x text-xs"></i>
+            </button>
         </div>
     </div>
 
@@ -199,12 +218,67 @@
         </button>
     </div>
 
-    <div id="dashboardNvrStorageGrid" class="p-4 nvr-storage-grid" style="background-color: var(--bg-canvas);">
-        <div class="w-full py-12 text-center ink-muted text-sm">
+    <!-- 2-Zone Operational Fleet Container (Zone A: Storage + Camera | Zone B: Camera-Only) -->
+    <div id="dashboardNvrStorageGrid" class="dash-fleet-workspace" style="background-color: var(--bg-canvas);">
+        <!-- Initial loading placeholder -->
+        <div id="dashZonesLoading" class="w-full py-12 text-center ink-muted text-sm">
             <i class="ph ph-spinner-gap animate-spin ink-brand text-xl mr-2 align-middle"></i>Đang tải dữ liệu đầu ghi và camera...
         </div>
+
+        <!-- Empty search / fault state -->
+        <div id="dashZonesEmptyState" class="hidden w-full py-12 text-center ink-muted text-sm"></div>
+
+        <!-- ZONE A: Storage + Camera Monitored NVRs -->
+        <div id="dashZoneStorage" class="dash-fleet-zone hidden">
+            <div class="dash-zone-header">
+                <div class="flex flex-wrap items-center gap-2 min-w-0">
+                    <span class="dash-zone-accent dash-zone-accent-storage"></span>
+                    <i class="ph ph-hard-drives text-base ink-brand"></i>
+                    <h3 class="dash-zone-title">Đầu Ghi Kiểm Tra Ổ Cứng &amp; Camera</h3>
+                    <span id="dashZoneStorageCount" class="badge badge-info font-mono text-xs">0 đầu ghi</span>
+                    <span id="dashZoneStorageCamStat" class="badge badge-neutral font-mono text-xs">--/-- Cam</span>
+                    <span id="dashZoneStorageCapStat" class="hidden md:inline-flex items-center gap-1 text-xs font-mono ink-secondary"></span>
+                </div>
+
+                <!-- Inline 5-Tier HDD % Color Rule Legend -->
+                <div class="dash-zone-legend hidden xl:flex items-center gap-3 text-[11.5px] ink-secondary">
+                    <span class="font-semibold ink-muted">Trống HDD:</span>
+                    <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full inline-block" style="background-color: #38bdf8;"></span>&ge;70%</span>
+                    <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full inline-block" style="background-color: #818cf8;"></span>40–69%</span>
+                    <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full inline-block" style="background-color: #facc15;"></span>20–39%</span>
+                    <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full inline-block" style="background-color: #fb923c;"></span>10–19%</span>
+                    <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full inline-block" style="background-color: #fb7185;"></span>&lt;10%</span>
+                </div>
+            </div>
+
+            <div id="dashZoneStorageGrid" class="nvr-storage-grid"></div>
+            <div id="dashNvrStoragePaginationBar"></div>
+        </div>
+
+        <!-- ZONE B: Camera-Only Monitored NVRs -->
+        <div id="dashZoneCamOnly" class="dash-fleet-zone dash-fleet-zone-camonly hidden">
+            <div class="dash-zone-header">
+                <div class="flex flex-wrap items-center gap-2 min-w-0">
+                    <span class="dash-zone-accent dash-zone-accent-camonly"></span>
+                    <i class="ph ph-video-camera text-base ink-online"></i>
+                    <h3 class="dash-zone-title">Đầu Ghi Chỉ Giám Sát Camera</h3>
+                    <span id="dashZoneCamOnlyCount" class="badge badge-online font-mono text-xs">0 đầu ghi</span>
+                    <span id="dashZoneCamOnlyCamStat" class="badge badge-neutral font-mono text-xs">--/-- Cam</span>
+                    <span class="hidden sm:inline text-xs ink-muted">(Ổ cứng xoay vòng dài hạn · bỏ qua kiểm tra dung lượng)</span>
+                </div>
+
+                <!-- Inline Camera LED Legend -->
+                <div class="dash-zone-legend hidden lg:flex items-center gap-3 text-[11.5px] ink-muted">
+                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background-color: #4ade80;"></span>Online (bấm xem ảnh)</span>
+                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background-color: #fb7185;"></span>Mất hình</span>
+                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background-color: var(--border-medium);"></span>Trống</span>
+                </div>
+            </div>
+
+            <div id="dashZoneCamOnlyGrid" class="nvr-camonly-grid"></div>
+            <div id="dashNvrCamOnlyPaginationBar"></div>
+        </div>
     </div>
-    <div id="dashNvrStoragePaginationBar"></div>
 </section>
 
 <!-- 4. Full-Width Burn Rate & Shift Forecast Ledger (Zero Redundant Charts, Full Readability at 1366x768) -->

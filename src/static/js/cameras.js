@@ -508,6 +508,10 @@ function loadSnapshotFrame(nvrId, channelNo) {
         headers: { 'Authorization': `Bearer ${token}` }
     })
     .then(res => {
+        if (res.status === 401) {
+            if (typeof handleSessionExpired === 'function') handleSessionExpired();
+            throw new Error('Phiên đăng nhập đã hết hạn');
+        }
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.blob();
     })
@@ -650,6 +654,13 @@ async function initRealtimeEventStream() {
     } catch (err) {
         console.warn('Failed to start authenticated EventSource:', err);
         closeRealtimeEventStream();
+        // Retry automatically on transient failures (e.g. server restart) while user session remains valid
+        if (window.AppState && AppState.token && !sseReconnectTimer) {
+            sseReconnectTimer = setTimeout(() => {
+                sseReconnectTimer = null;
+                initRealtimeEventStream();
+            }, 5000);
+        }
     } finally {
         sseConnecting = false;
     }

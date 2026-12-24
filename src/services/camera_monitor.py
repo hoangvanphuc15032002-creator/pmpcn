@@ -266,12 +266,34 @@ async def sync_camera_channels_to_db(
         proto_tag = f"{source_name}:{used_protocol}" if used_protocol else source_name
         src_label = f"Quét trạng thái camera ({used_protocol or 'Dahua'})"
 
+        # Consolidate Telegram notifications into 1 alert when >3 channels transition together
+        # (prevents Telegram HTTP 429 rate-limit storms during PoE switch/power outages)
+        loss_batch_threshold = 3
+        loss_batch_sent: Optional[bool] = None
+        if can_send_telegram and len(fresh_losses) > loss_batch_threshold:
+            try:
+                loss_batch_sent = await telegram_client.send_video_loss_alert(
+                    nvr_name=nvr.name,
+                    ip=f"{nvr.ip}:{nvr.port}",
+                    offline_channels=fresh_losses,
+                    location=nvr.location,
+                    camera_name=f"{len(fresh_losses)} camera mất tín hiệu đồng loạt",
+                    source_label=src_label,
+                    bot_token=tele_cfg.get("bot_token"),
+                    chat_id=tele_cfg.get("chat_id"),
+                )
+            except Exception as exc:
+                loss_batch_sent = False
+                logger.warning("Telegram batched camera offline alert failed on NVR '%s': %s", nvr.name, exc)
+
         for ch in fresh_losses:
             meta = cam_meta_by_ch.get(ch, {})
             cam_name = meta.get("name") or f"Camera {ch:02d}"
             cam_ip = meta.get("ip") or ""
             tele_sent = False
-            if can_send_telegram:
+            if loss_batch_sent is not None:
+                tele_sent = loss_batch_sent
+            elif can_send_telegram:
                 try:
                     tele_sent = await telegram_client.send_video_loss_alert(
                         nvr_name=nvr.name,
@@ -306,12 +328,31 @@ async def sync_camera_channels_to_db(
                 )
             )
 
+        restore_batch_sent: Optional[bool] = None
+        if can_send_telegram and len(restored) > loss_batch_threshold:
+            try:
+                restore_batch_sent = await telegram_client.send_video_restored_alert(
+                    nvr_name=nvr.name,
+                    ip=f"{nvr.ip}:{nvr.port}",
+                    restored_channels=restored,
+                    location=nvr.location,
+                    camera_name=f"{len(restored)} camera đã khôi phục đồng loạt",
+                    source_label=src_label,
+                    bot_token=tele_cfg.get("bot_token"),
+                    chat_id=tele_cfg.get("chat_id"),
+                )
+            except Exception as exc:
+                restore_batch_sent = False
+                logger.warning("Telegram batched camera restore alert failed on NVR '%s': %s", nvr.name, exc)
+
         for ch in restored:
             meta = cam_meta_by_ch.get(ch, {})
             cam_name = meta.get("name") or f"Camera {ch:02d}"
             cam_ip = meta.get("ip") or ""
             tele_sent = False
-            if can_send_telegram:
+            if restore_batch_sent is not None:
+                tele_sent = restore_batch_sent
+            elif can_send_telegram:
                 try:
                     tele_sent = await telegram_client.send_video_restored_alert(
                         nvr_name=nvr.name,

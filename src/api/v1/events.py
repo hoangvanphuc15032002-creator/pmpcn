@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 import asyncio
 import json
 import logging
@@ -11,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.api.dependencies import get_current_user, get_db, require_admin_or_super
+from src.core.database import get_async_session
 from src.core.security import decode_access_token, decrypt_secret
 from src.models.user import User
 from src.services.event_stream import event_stream_manager
@@ -21,6 +23,7 @@ router = APIRouter(prefix="/events", tags=["Real-Time Event Streams"])
 
 # Short-lived, single-use opaque tickets for browser EventSource (avoids putting long-lived JWT in URLs)
 SSE_TICKET_TTL_SECONDS = 60
+MAX_PENDING_SSE_TICKETS = 2000
 _SSE_TICKETS: Dict[str, tuple[str, float]] = {}
 
 
@@ -30,13 +33,45 @@ def _prune_expired_sse_tickets(now: Optional[float] = None) -> None:
     for tok in expired:
         _SSE_TICKETS.pop(tok, None)
 
+    if len(_SSE_TICKETS) > MAX_PENDING_SSE_TICKETS:
+        by_expiry = sorted(_SSE_TICKETS.items(), key=lambda kv: kv[1][1])
+        excess = len(_SSE_TICKETS) - MAX_PENDING_SSE_TICKETS
+        for tok, _ in by_expiry[:excess]:
+            _SSE_TICKETS.pop(tok, None)
+
+
+@asynccontextmanager
+async def _open_sse_auth_session(request: Request) -> AsyncGenerator[AsyncSession, None]:
+    """Open a short-lived DB session strictly for SSE handshake auth and release it before streaming."""
+    override = request.app.dependency_overrides.get(get_db)
+    if override is not None:
+        gen = override()
+        session = await gen.__anext__()
+        try:
+            yield session
+        except BaseException as exc:
+            try:
+                await gen.athrow(exc)
+            except StopAsyncIteration:
+                pass
+            raise
+        else:
+            try:
+                await gen.__anext__()
+            except StopAsyncIteration:
+                pass
+        return
+
+    async with get_async_session() as session:
+        yield session
+
 
 def issue_sse_ticket(username: str) -> str:
     """Create a short-lived, single-use opaque ticket bound to an authenticated user."""
     now = time.monotonic()
-    _prune_expired_sse_tickets(now)
     ticket = secrets.token_urlsafe(32)
     _SSE_TICKETS[ticket] = (username, now + SSE_TICKET_TTL_SECONDS)
+    _prune_expired_sse_tickets(now)
     return ticket
 
 
@@ -118,10 +153,11 @@ async def _authenticate_sse_request(
 async def event_sse_stream(
     request: Request,
     ticket: Optional[str] = Query(None, description="Short-lived single-use ticket from POST /events/ticket"),
-    db: AsyncSession = Depends(get_db),
 ) -> StreamingResponse:
     """Stream real-time Dahua camera VideoLoss and NVR state transitions to authenticated web clients."""
-    await _authenticate_sse_request(request, ticket, db)
+    # Authenticate inside a short-lived DB session so connection returns to pool BEFORE long-lived SSE starts
+    async with _open_sse_auth_session(request) as db:
+        await _authenticate_sse_request(request, ticket, db)
 
     queue = await event_stream_manager.subscribe()
 

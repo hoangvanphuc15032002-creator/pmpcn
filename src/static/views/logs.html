@@ -37,6 +37,18 @@
                 <option value="INFO">Thông tin (INFO)</option>
             </select>
 
+            <select id="logTypeFilter" onchange="loadLogsData(false, true)" class="form-input input-sm w-48">
+                <option value="">Tất cả loại sự kiện</option>
+                <option value="VIDEO_LOSS">Mất tín hiệu Camera</option>
+                <option value="VIDEO_RESTORED">Khôi phục Camera</option>
+                <option value="NVR_OFFLINE">Đầu ghi mất kết nối</option>
+                <option value="NVR_ONLINE">Đầu ghi kết nối lại</option>
+                <option value="HDD_ERROR">Lỗi / Bất thường ổ cứng</option>
+                <option value="HDD_NORMAL">Ổ cứng khôi phục</option>
+                <option value="CONFIG_ERROR">Lỗi cấu hình</option>
+                <option value="SYSTEM_ALERT">Cảnh báo hệ thống</option>
+            </select>
+
             <select id="logResolvedFilter" onchange="loadLogsData(false, true)" class="form-input input-sm w-44">
                 <option value="">Tất cả trạng thái</option>
                 <option value="false">Chờ xử lý</option>
