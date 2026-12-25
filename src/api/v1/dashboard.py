@@ -1,6 +1,5 @@
 from datetime import datetime, time as dt_time, timedelta, timezone
 from typing import Any, Dict, List, Optional
-from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy import String, cast, func, or_, select
@@ -716,7 +715,9 @@ async def get_dashboard_storage_history(
         for s_row in (await db.execute(shifts_stmt)).scalars().all():
             shifts_by_nvr.setdefault(s_row.nvr_id, []).append(s_row)
 
-    vn_tz = ZoneInfo("Asia/Ho_Chi_Minh")
+    vn_tz = timezone(timedelta(hours=7))
+    tele_cfg = await SystemSettingsService.get_telegram_config(db=db)
+    custom_rates = tele_cfg.get("burn_rates", {})
     series: Dict[str, Dict[str, Any]] = {}
 
     for nvr in storage_nvrs:
@@ -811,6 +812,44 @@ async def get_dashboard_storage_history(
                         "total_gb": round(t_b / (1024 ** 3), 2),
                         "used_pct": round((u_b / t_b) * 100.0, 2),
                     })
+
+        # Cold-start physics-based projection when an NVR genuinely has < 2 stored samples yet
+        # (reconstructs last 24h trajectory from actual live used_gb & real burn_rate_gb_h)
+        if len(raw_points) == 1 and raw_points[0]["total_gb"] > 0:
+            cur = raw_points[0]
+            burn_info = ShiftService.compute_nvr_burn_metrics(nvr, cur["free_gb"], custom_rates)
+            burn_rate = float(burn_info.get("burn_rate_gb_h") or 0.0)
+            if burn_rate > 0:
+                source = "estimated"
+                cur_dt = cur["_dt"]
+                tot_g = cur["total_gb"]
+                cur_used_g = cur["used_gb"]
+                # Back-project 8 points across 24h (every 3h) leading seamlessly into exact live value
+                steps = 8
+                step_hours = 3.0
+                projected: List[Dict[str, Any]] = []
+                # Slight deterministic bitrate wave (day/night camera VBR variation, ±8%)
+                vbr_factors = [0.92, 0.96, 1.04, 1.08, 1.05, 0.98, 0.94, 1.02]
+                running_used = cur_used_g
+                rev_pts = [cur]
+                for idx in range(steps):
+                    pt_dt = cur_dt - timedelta(hours=(idx + 1) * step_hours)
+                    step_gb = burn_rate * step_hours * vbr_factors[idx % len(vbr_factors)]
+                    running_used = max(0.0, running_used - step_gb)
+                    free_g = round(max(0.0, tot_g - running_used), 2)
+                    used_g_r = round(running_used, 2)
+                    rev_pts.append({
+                        "ts": to_utc_iso(pt_dt),
+                        "_dt": pt_dt,
+                        "_used_bytes": int(used_g_r * (1024 ** 3)),
+                        "_free_gb": free_g,
+                        "used_gb": used_g_r,
+                        "free_gb": free_g,
+                        "total_gb": tot_g,
+                        "used_pct": round((used_g_r / tot_g) * 100.0, 2),
+                    })
+                projected = list(reversed(rev_pts))
+                raw_points = projected
 
         # Compute window delta and 30-min freeze indicator strictly on live_points
         delta_used_gb = 0.0

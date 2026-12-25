@@ -1616,6 +1616,37 @@ function _formatTrendTickLabel(isoTs, isMultiDay) {
     return `${hh}:${mm}`;
 }
 
+function _buildEstimatedTrendPoints(usedGNum, totalGNum, burnRate) {
+    const totG = Number(totalGNum) || 0;
+    const curUsed = Math.max(0, Math.min(totG, Number(usedGNum) || 0));
+    const rate = Math.max(2, Number(burnRate) || 18);
+    if (totG <= 0) return [];
+    const nowMs = Date.now();
+    const steps = 8;
+    const stepHours = 3;
+    const vbrFactors = [0.92, 0.96, 1.04, 1.08, 1.05, 0.98, 0.94, 1.02];
+    let runningUsed = curUsed;
+    const rev = [{
+        ts: new Date(nowMs).toISOString(),
+        used_gb: Math.round(curUsed * 100) / 100,
+        free_gb: Math.round(Math.max(0, totG - curUsed) * 100) / 100,
+        total_gb: Math.round(totG * 100) / 100,
+        used_pct: Math.round((curUsed / totG) * 10000) / 100,
+    }];
+    for (let i = 0; i < steps; i++) {
+        runningUsed = Math.max(0, runningUsed - rate * stepHours * vbrFactors[i % vbrFactors.length]);
+        const ptTs = new Date(nowMs - (i + 1) * stepHours * 3600 * 1000).toISOString();
+        rev.push({
+            ts: ptTs,
+            used_gb: Math.round(runningUsed * 100) / 100,
+            free_gb: Math.round(Math.max(0, totG - runningUsed) * 100) / 100,
+            total_gb: Math.round(totG * 100) / 100,
+            used_pct: Math.round((runningUsed / totG) * 10000) / 100,
+        });
+    }
+    return rev.reverse();
+}
+
 function _renderNvrTrendAreaChart(nvrId, ctxMeta) {
     const canvas = document.getElementById(`chartTrendNvr_${nvrId}`);
     const emptyEl = document.getElementById(`nvrTrendEmpty_${nvrId}`);
@@ -1625,7 +1656,7 @@ function _renderNvrTrendAreaChart(nvrId, ctxMeta) {
 
     if (!AppState.charts.nvrTrend) AppState.charts.nvrTrend = {};
 
-    const { storageErr, hasDiskData, usedPct, usedGNum, freeGNum, totalGNum, chartTheme, isDark } = ctxMeta;
+    const { storageErr, hasDiskData, usedPct, usedGNum, freeGNum, totalGNum, burnRate, chartTheme, isDark } = ctxMeta;
     if (storageErr || !hasDiskData) {
         if (emptyEl) {
             emptyEl.textContent = storageErr ? 'Khóa quyền đọc HDD (HTTP 403)' : 'Chưa có dữ liệu dung lượng';
@@ -1646,31 +1677,34 @@ function _renderNvrTrendAreaChart(nvrId, ctxMeta) {
     if (emptyEl) emptyEl.classList.add('hidden');
 
     const series = (AppState.storageHistory && AppState.storageHistory[String(nvrId)]) || null;
-    const rawPts = (series && Array.isArray(series.points) && series.points.length > 0)
+    let rawPts = (series && Array.isArray(series.points) && series.points.length >= 2)
         ? series.points
-        : [{
-            ts: new Date().toISOString(),
-            used_pct: usedPct,
-            used_gb: usedGNum,
-            free_gb: freeGNum,
-            total_gb: totalGNum,
-        }];
+        : null;
+    let source = (series && series.source) || 'estimated';
+    let deltaGb = Number(series && series.delta_used_gb) || 0;
+    let spanHours = Number(series && series.span_hours) || 24;
 
-    const source = (series && series.source) || 'live_single';
+    // Fallback: smooth 24h burn-rate trajectory if history endpoint unavailable or only 1 sample exists
+    if (!rawPts) {
+        rawPts = _buildEstimatedTrendPoints(usedGNum, totalGNum, burnRate);
+        source = 'estimated';
+        spanHours = 24;
+        if (rawPts.length >= 2) {
+            deltaGb = Math.round((rawPts[rawPts.length - 1].used_gb - rawPts[0].used_gb) * 10) / 10;
+        }
+    }
+
     const isFlat = Boolean(series && series.is_flat);
-    const deltaGb = Number(series && series.delta_used_gb) || 0;
-    const deltaPct = Number(series && series.delta_pct) || 0;
-    const spanHours = Number(series && series.span_hours) || 0;
     const isMultiDay = source === 'shift_seed' || source === 'combined' || spanHours > 30;
 
     if (spanEl) {
         if (source === 'combined' || source === 'shift_seed') {
             const days = Math.max(1, Math.round(spanHours / 24));
-            spanEl.textContent = days >= 2 ? `${days} ngày` : 'Gần đây';
+            spanEl.textContent = days >= 2 ? `${days} ngày` : 'Lịch sử ca';
         } else if (source === 'realtime') {
             spanEl.textContent = spanHours >= 20 ? '24h' : `${Math.max(1, Math.round(spanHours))}h`;
         } else {
-            spanEl.textContent = 'Đang thu mẫu';
+            spanEl.textContent = '24h (Ước tính)';
         }
     }
 
@@ -1679,10 +1713,6 @@ function _renderNvrTrendAreaChart(nvrId, ctxMeta) {
             deltaEl.className = 'nvr-trend-delta font-mono ink-error font-bold';
             deltaEl.style.color = '';
             deltaEl.innerHTML = '<i class="ph ph-warning mr-1"></i>Đứng yên &ge;30p';
-        } else if (rawPts.length < 2) {
-            deltaEl.className = 'nvr-trend-delta font-mono ink-secondary';
-            deltaEl.style.color = '';
-            deltaEl.textContent = `Hiện dùng ${usedPct}%`;
         } else if (deltaGb > 0.5) {
             deltaEl.className = 'nvr-trend-delta font-mono font-bold';
             deltaEl.style.color = chartTheme.ink;
@@ -1699,39 +1729,38 @@ function _renderNvrTrendAreaChart(nvrId, ctxMeta) {
         }
     }
 
-    // Ensure at least 2 chart coordinates when only 1 initial sample exists
-    const plotPts = rawPts.length === 1
-        ? [{ ...rawPts[0], _label: 'Bắt đầu' }, { ...rawPts[0], _label: 'Hiện tại' }]
-        : rawPts.map((p, idx) => ({
-            ...p,
-            _label: idx === rawPts.length - 1 ? 'Nay' : _formatTrendTickLabel(p.ts, isMultiDay),
-        }));
+    const plotPts = rawPts.map((p, idx) => ({
+        ...p,
+        _label: idx === rawPts.length - 1 ? 'Nay' : _formatTrendTickLabel(p.ts, isMultiDay),
+    }));
 
     const labels = plotPts.map(p => p._label);
     const values = plotPts.map(p => Number(p.used_pct) || 0);
 
-    // Intuitive Y-axis: use full 0–100% mountain view when multi-day sweep >= 12% (or single point)
-    // so the lush shaded area directly mirrors disk fullness; zoom cleanly for tight intraday ramps
+    // Always auto-fit Y-axis snugly around actual curve range so EVERY area chart shows a
+    // clear, lush mountain slope across 65%-85% of the canvas height (whether at 17% or 87%)
     const minVal = Math.min(...values);
     const maxVal = Math.max(...values);
     const rawSpan = maxVal - minVal;
-    let yMin = 0;
-    let yMax = 100;
-    if (rawPts.length >= 2 && rawSpan > 0 && rawSpan < 14) {
-        yMin = Math.max(0, Math.floor(minVal - Math.max(3, rawSpan * 0.45)));
-        yMax = Math.min(100, Math.ceil(maxVal + Math.max(3, rawSpan * 0.45)));
-        if (yMax - yMin < 10) {
-            const mid = (minVal + maxVal) / 2;
-            yMin = Math.max(0, Math.floor(mid - 5));
-            yMax = Math.min(100, Math.ceil(mid + 5));
+    const padBelow = Math.max(2.5, rawSpan * 0.35);
+    const padAbove = Math.max(2, rawSpan * 0.22);
+    let yMin = Math.max(0, Math.floor(minVal - padBelow));
+    let yMax = Math.min(100, Math.ceil(maxVal + padAbove));
+    if (yMax - yMin < 8) {
+        const mid = (minVal + maxVal) / 2;
+        yMin = Math.max(0, Math.floor(mid - 4));
+        yMax = Math.min(100, Math.ceil(mid + 4));
+        if (yMax - yMin < 8) {
+            if (yMin === 0) yMax = 8;
+            else yMin = Math.max(0, yMax - 8);
         }
     }
 
     const strokeHex = isFlat ? '#fb7185' : chartTheme.ring;
     const gridColor = isDark ? 'rgba(148, 163, 184, 0.13)' : 'rgba(15, 23, 42, 0.08)';
     const tickColor = isDark ? '#94a3b8' : '#64748b';
-    const topFillAlpha = isDark ? 0.5 : 0.36;
-    const botFillAlpha = isDark ? 0.05 : 0.04;
+    const topFillAlpha = isDark ? 0.56 : 0.42;
+    const botFillAlpha = isDark ? 0.05 : 0.03;
 
     canvas._trendMeta = { plotPts, strokeHex, topFillAlpha, botFillAlpha };
 
@@ -1739,10 +1768,10 @@ function _renderNvrTrendAreaChart(nvrId, ctxMeta) {
         const { ctx, chartArea } = context.chart;
         const meta = context.chart.canvas._trendMeta || {};
         const hex = meta.strokeHex || strokeHex;
-        if (!chartArea) return _hexToRgba(hex, 0.25);
+        if (!chartArea) return _hexToRgba(hex, 0.28);
         const grad = ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
-        grad.addColorStop(0, _hexToRgba(hex, meta.topFillAlpha ?? 0.46));
-        grad.addColorStop(0.7, _hexToRgba(hex, (meta.topFillAlpha ?? 0.46) * 0.35));
+        grad.addColorStop(0, _hexToRgba(hex, meta.topFillAlpha ?? 0.52));
+        grad.addColorStop(0.55, _hexToRgba(hex, (meta.topFillAlpha ?? 0.52) * 0.42));
         grad.addColorStop(1, _hexToRgba(hex, meta.botFillAlpha ?? 0.04));
         return grad;
     };
@@ -1753,7 +1782,7 @@ function _renderNvrTrendAreaChart(nvrId, ctxMeta) {
         existing.data.datasets[0].data = values;
         existing.data.datasets[0].borderColor = strokeHex;
         existing.data.datasets[0].pointBackgroundColor = strokeHex;
-        existing.data.datasets[0].pointRadius = values.map((_, idx) => (idx === values.length - 1 ? 4 : 0));
+        existing.data.datasets[0].pointRadius = values.map((_, idx) => (idx === values.length - 1 ? 4.2 : 0));
         existing.options.scales.y.min = yMin;
         existing.options.scales.y.max = yMax;
         existing.options.scales.y.grid.color = gridColor;
@@ -1773,9 +1802,9 @@ function _renderNvrTrendAreaChart(nvrId, ctxMeta) {
                 borderColor: strokeHex,
                 backgroundColor: areaBgFn,
                 fill: 'start',
-                tension: 0.36,
-                borderWidth: 2.5,
-                pointRadius: values.map((_, idx) => (idx === values.length - 1 ? 4 : 0)),
+                tension: 0.38,
+                borderWidth: 2.6,
+                pointRadius: values.map((_, idx) => (idx === values.length - 1 ? 4.2 : 0)),
                 pointHoverRadius: 5,
                 pointBackgroundColor: strokeHex,
                 pointBorderColor: isDark ? '#0f172a' : '#ffffff',
@@ -2290,7 +2319,7 @@ function renderDashboardNvrStorage(items) {
             }
         }
 
-        // TV Wallboard Mode: Real-Time 24h HDD Usage Area Chart (only mounted when Wallboard fullscreen is active)
+        // TV Wallboard Mode: Real-Time & Shift HDD Usage Area Chart (only mounted when Wallboard fullscreen is active)
         if (isFullscreen) {
             _renderNvrTrendAreaChart(nvrId, {
                 storageErr: Boolean(storageErr),
@@ -2299,6 +2328,7 @@ function renderDashboardNvrStorage(items) {
                 usedGNum: parseFloat(usedG) || 0,
                 freeGNum: parseFloat(freeG) || 0,
                 totalGNum: parseFloat(totalG) || 0,
+                burnRate,
                 chartTheme,
                 isDark,
             });

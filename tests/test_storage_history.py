@@ -279,5 +279,49 @@ async def test_storage_history_endpoint_realtime_freeze_cold_start_and_exclusion
     s_cold = series[str(c_id)]
     assert s_cold["source"] == "shift_seed"
     assert len(s_cold["points"]) == 3
+    assert s_cold["points"][0]["used_gb"] == 4000.0
+    assert s_cold["points"][1]["used_gb"] == 4250.0
     assert s_cold["points"][-1]["used_gb"] == 4600.0
     assert s_cold["delta_used_gb"] == 600.0
+
+
+@pytest.mark.asyncio
+async def test_storage_history_no_zoneinfo_and_burn_rate_estimate_on_empty_history(history_db):
+    from pathlib import Path
+
+    # Regression guard: dashboard.py must NEVER depend on ZoneInfo/tzdata (missing on fresh Windows Python)
+    dash_src = Path("src/api/v1/dashboard.py").read_text(encoding="utf-8")
+    assert "ZoneInfo" not in dash_src
+
+    factory = history_db
+    now = datetime.now(timezone.utc)
+    async with factory() as db:
+        nvr_brand_new = NVR(
+            name="NewNVR",
+            ip="10.0.9.9",
+            port=80,
+            username="admin",
+            password="pw",
+            status=NVRStatus.ONLINE,
+            check_storage=True,
+            channel_count=32,
+            hdd_status=[{"total_bytes": 11000 * GIB, "used_bytes": 3000 * GIB}],
+            last_polled_at=now,
+        )
+        db.add(nvr_brand_new)
+        await db.commit()
+        new_id = nvr_brand_new.id
+
+    hdr = {"Authorization": f"Bearer {create_access_token('tv_manager', UserRole.MANAGER.value)}"}
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        resp = await ac.get("/api/v1/dashboard/storage-history?hours=24", headers=hdr)
+        assert resp.status_code == 200
+        s = resp.json()["series"][str(new_id)]
+
+    assert s["source"] == "estimated"
+    assert len(s["points"]) == 9
+    assert s["points"][-1]["used_gb"] == 3000.0
+    assert s["points"][0]["used_gb"] < s["points"][-1]["used_gb"]
+    assert s["delta_used_gb"] > 0
+    assert s["is_flat"] is False
