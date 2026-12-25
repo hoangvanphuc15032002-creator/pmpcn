@@ -388,23 +388,23 @@
         <!-- ZONE A: Storage + Camera Monitored NVRs -->
         <div id="dashZoneStorage" class="dash-fleet-zone hidden">
             <div class="dash-zone-header">
-                <div class="flex flex-wrap items-center gap-2 min-w-0">
+                <div class="flex flex-wrap items-center gap-2.5 min-w-0">
                     <span class="dash-zone-accent dash-zone-accent-storage"></span>
-                    <i class="ph ph-hard-drives text-base ink-brand"></i>
+                    <i class="ph ph-hard-drives dash-zone-icon text-base ink-brand"></i>
                     <h3 class="dash-zone-title">Đầu Ghi Kiểm Tra Ổ Cứng &amp; Camera</h3>
-                    <span id="dashZoneStorageCount" class="badge badge-info font-mono text-xs">0 đầu ghi</span>
-                    <span id="dashZoneStorageCamStat" class="badge badge-neutral font-mono text-xs">--/-- Cam</span>
-                    <span id="dashZoneStorageCapStat" class="hidden md:inline-flex items-center gap-1 text-xs font-mono ink-secondary"></span>
+                    <span id="dashZoneStorageCount" class="dash-zone-badge badge badge-info font-mono text-xs">0 đầu ghi</span>
+                    <span id="dashZoneStorageCamStat" class="dash-zone-badge badge badge-neutral font-mono text-xs">--/-- Cam</span>
+                    <span id="dashZoneStorageCapStat" class="dash-zone-cap-stat items-center gap-1 text-xs font-mono ink-secondary"></span>
                 </div>
 
                 <!-- Inline 5-Tier HDD % Color Rule Legend -->
-                <div class="dash-zone-legend hidden xl:flex items-center gap-3 text-[11.5px] ink-secondary">
-                    <span class="font-semibold ink-muted">Trống HDD:</span>
-                    <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full inline-block" style="background-color: #38bdf8;"></span>&ge;70%</span>
-                    <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full inline-block" style="background-color: #818cf8;"></span>40–69%</span>
-                    <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full inline-block" style="background-color: #facc15;"></span>20–39%</span>
-                    <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full inline-block" style="background-color: #fb923c;"></span>10–19%</span>
-                    <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full inline-block" style="background-color: #fb7185;"></span>&lt;10%</span>
+                <div class="dash-zone-legend items-center gap-3 text-[11.5px] ink-secondary">
+                    <span class="font-bold ink-muted">Trống HDD:</span>
+                    <span class="inline-flex items-center gap-1.5"><span class="dash-legend-dot rounded-full inline-block" style="background-color: #38bdf8;"></span>&ge;70%</span>
+                    <span class="inline-flex items-center gap-1.5"><span class="dash-legend-dot rounded-full inline-block" style="background-color: #818cf8;"></span>40–69%</span>
+                    <span class="inline-flex items-center gap-1.5"><span class="dash-legend-dot rounded-full inline-block" style="background-color: #facc15;"></span>20–39%</span>
+                    <span class="inline-flex items-center gap-1.5"><span class="dash-legend-dot rounded-full inline-block" style="background-color: #fb923c;"></span>10–19%</span>
+                    <span class="inline-flex items-center gap-1.5"><span class="dash-legend-dot rounded-full inline-block" style="background-color: #fb7185;"></span>&lt;10%</span>
                 </div>
             </div>
 
@@ -415,20 +415,20 @@
         <!-- ZONE B: Camera-Only Monitored NVRs -->
         <div id="dashZoneCamOnly" class="dash-fleet-zone dash-fleet-zone-camonly hidden">
             <div class="dash-zone-header">
-                <div class="flex flex-wrap items-center gap-2 min-w-0">
+                <div class="flex flex-wrap items-center gap-2.5 min-w-0">
                     <span class="dash-zone-accent dash-zone-accent-camonly"></span>
-                    <i class="ph ph-video-camera text-base ink-online"></i>
+                    <i class="ph ph-video-camera dash-zone-icon text-base ink-online"></i>
                     <h3 class="dash-zone-title">Đầu Ghi Chỉ Giám Sát Camera</h3>
-                    <span id="dashZoneCamOnlyCount" class="badge badge-online font-mono text-xs">0 đầu ghi</span>
-                    <span id="dashZoneCamOnlyCamStat" class="badge badge-neutral font-mono text-xs">--/-- Cam</span>
-                    <span class="hidden sm:inline text-xs ink-muted">(Ổ cứng xoay vòng dài hạn · bỏ qua kiểm tra dung lượng)</span>
+                    <span id="dashZoneCamOnlyCount" class="dash-zone-badge badge badge-online font-mono text-xs">0 đầu ghi</span>
+                    <span id="dashZoneCamOnlyCamStat" class="dash-zone-badge badge badge-neutral font-mono text-xs">--/-- Cam</span>
+                    <span class="dash-zone-note text-xs ink-muted">(Ổ cứng xoay vòng dài hạn · bỏ qua kiểm tra dung lượng)</span>
                 </div>
 
                 <!-- Inline Camera LED Legend -->
-                <div class="dash-zone-legend hidden lg:flex items-center gap-3 text-[11.5px] ink-muted">
-                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background-color: #4ade80;"></span>Online (bấm xem ảnh)</span>
-                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background-color: #fb7185;"></span>Mất hình</span>
-                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background-color: var(--border-medium);"></span>Trống</span>
+                <div class="dash-zone-legend items-center gap-3 text-[11.5px] ink-muted">
+                    <span class="inline-flex items-center gap-1.5"><span class="dash-legend-dot rounded-sm inline-block" style="background-color: #4ade80;"></span>Online</span>
+                    <span class="inline-flex items-center gap-1.5"><span class="dash-legend-dot rounded-sm inline-block" style="background-color: #fb7185;"></span>Mất hình</span>
+                    <span class="inline-flex items-center gap-1.5"><span class="dash-legend-dot rounded-sm inline-block" style="background-color: var(--border-medium);"></span>Trống</span>
                 </div>
             </div>
 

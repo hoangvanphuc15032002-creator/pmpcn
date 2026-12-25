@@ -1,8 +1,10 @@
 import asyncio
+from datetime import datetime, timedelta, timezone
 import logging
+import time
 from typing import Any, Dict, List, Optional
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.config import settings
@@ -11,6 +13,7 @@ from src.integrations.dahua_client import DahuaClient, DahuaPollResult
 from src.integrations.telegram_client import telegram_client
 from src.models.event_log import EventLog, EventSeverity, EventType
 from src.models.nvr import NVR, NVRStatus
+from src.models.nvr_storage_sample import NVRStorageSample
 from src.services.camera_monitor import (
     build_dahua_client,
     sync_camera_channels_to_db,
@@ -18,6 +21,99 @@ from src.services.camera_monitor import (
 from src.services.event_stream import event_stream_manager
 
 logger = logging.getLogger(__name__)
+
+STORAGE_SAMPLE_RETENTION_HOURS = 48
+STORAGE_SAMPLE_DEDUP_SECONDS = 45
+_STORAGE_SAMPLE_PRUNE_INTERVAL_SEC = 1800
+_last_storage_sample_prune_mono: float = 0.0
+
+
+def _ensure_utc(dt: Optional[datetime]) -> datetime:
+    if dt is None:
+        return datetime.now(timezone.utc)
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+async def record_nvr_storage_sample(
+    db: AsyncSession,
+    nvr_id: int,
+    hdd_status: List[Dict[str, Any]],
+    sampled_at: Optional[datetime] = None,
+    force_prune: bool = False,
+) -> Optional[NVRStorageSample]:
+    """Persist a lightweight HDD usage sample for real-time 24h Wallboard area charts."""
+    global _last_storage_sample_prune_mono
+    if not isinstance(hdd_status, list) or not hdd_status:
+        return None
+
+    total_bytes = 0
+    used_bytes = 0
+    for d in hdd_status:
+        if not isinstance(d, dict) or d.get("permission_denied"):
+            continue
+        t_b = int(d.get("total_bytes") or 0)
+        u_b = int(d.get("used_bytes") or 0)
+        if t_b > 0:
+            total_bytes += t_b
+            used_bytes += max(0, min(t_b, u_b))
+
+    if total_bytes <= 0:
+        return None
+
+    free_bytes = max(0, total_bytes - used_bytes)
+    used_pct = round((used_bytes / total_bytes) * 100.0, 2)
+    ts = _ensure_utc(sampled_at)
+
+    latest_stmt = (
+        select(NVRStorageSample)
+        .where(NVRStorageSample.nvr_id == nvr_id)
+        .order_by(NVRStorageSample.sampled_at.desc(), NVRStorageSample.id.desc())
+        .limit(1)
+    )
+    latest = (await db.execute(latest_stmt)).scalar_one_or_none()
+    if latest is not None:
+        latest_ts = _ensure_utc(latest.sampled_at)
+        if abs((ts - latest_ts).total_seconds()) < STORAGE_SAMPLE_DEDUP_SECONDS:
+            latest.sampled_at = ts
+            latest.total_bytes = total_bytes
+            latest.used_bytes = used_bytes
+            latest.free_bytes = free_bytes
+            latest.used_pct = used_pct
+            sample = latest
+        else:
+            sample = NVRStorageSample(
+                nvr_id=nvr_id,
+                sampled_at=ts,
+                total_bytes=total_bytes,
+                used_bytes=used_bytes,
+                free_bytes=free_bytes,
+                used_pct=used_pct,
+            )
+            db.add(sample)
+    else:
+        sample = NVRStorageSample(
+            nvr_id=nvr_id,
+            sampled_at=ts,
+            total_bytes=total_bytes,
+            used_bytes=used_bytes,
+            free_bytes=free_bytes,
+            used_pct=used_pct,
+        )
+        db.add(sample)
+
+    now_mono = time.monotonic()
+    if force_prune or (now_mono - _last_storage_sample_prune_mono) >= _STORAGE_SAMPLE_PRUNE_INTERVAL_SEC:
+        _last_storage_sample_prune_mono = now_mono
+        cutoff = ts - timedelta(hours=STORAGE_SAMPLE_RETENTION_HOURS)
+        await db.execute(
+            delete(NVRStorageSample)
+            .where(NVRStorageSample.sampled_at < cutoff)
+            .execution_options(synchronize_session=False)
+        )
+
+    return sample
 
 
 def build_storage_permission_entry(status_code: Optional[int], error_message: str) -> Dict[str, Any]:
@@ -158,6 +254,13 @@ async def _apply_poll_result_to_nvr(
     if check_storage_enabled:
         if poll_result.hdd_status:
             nvr.hdd_status = poll_result.hdd_status
+            if poll_result.is_online and not poll_result.storage_error:
+                await record_nvr_storage_sample(
+                    db=db,
+                    nvr_id=nvr.id,
+                    hdd_status=poll_result.hdd_status,
+                    sampled_at=poll_result.polled_at,
+                )
         elif poll_result.is_online and poll_result.storage_error:
             nvr.hdd_status = [
                 build_storage_permission_entry(

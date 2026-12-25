@@ -10,13 +10,19 @@ async function loadDashboardData(showLoading = true) {
     if (refreshIcon && showLoading) refreshIcon.classList.add('animate-spin');
 
     try {
-        const [stats, nvrsData] = await Promise.all([
+        const [stats, nvrsData, historyRes] = await Promise.all([
             apiRequest('/dashboard/stats'),
             apiRequest('/nvrs?limit=100').catch(() => ({ items: [] })),
+            apiRequest('/dashboard/storage-history?hours=24').catch(() => null),
         ]);
 
         AppState.dashboardStats = stats;
         AppState.nvrs = nvrsData.items || [];
+        if (historyRes && historyRes.series) {
+            AppState.storageHistory = historyRes.series;
+        } else if (!AppState.storageHistory) {
+            AppState.storageHistory = {};
+        }
 
         const breakdownItems = stats.nvr_storage_breakdown || AppState.nvrs || [];
 
@@ -335,18 +341,20 @@ function _buildStorageCardTemplate(item) {
     return `
         <article id="cardNvrStorage_${nvrId}" class="nvr-storage-card surface-panel p-3.5 flex flex-col justify-between gap-2.5">
             <!-- 1. Card Header: NVR Name, Status & Quick Camera Chip -->
-            <div class="nvr-storage-card-header flex items-start justify-between gap-2 pb-2 border-b" style="border-color: var(--border-default);">
+            <div class="nvr-storage-card-header flex items-center justify-between gap-2 pb-2 border-b" style="border-color: var(--border-default);">
                 <div class="min-w-0">
                     <div class="flex items-center gap-1.5 flex-wrap">
                         <span id="nvrColorDot_${nvrId}" class="w-2.5 h-2.5 rounded-full flex-shrink-0" style="background-color: #38bdf8;"></span>
-                        <h3 class="font-display text-[15px] font-bold ink-primary truncate hover:underline cursor-pointer" onclick="exitStorageFullscreenIfActive(); switchTab('nvrs')">${escapeHtml(nvrName)}</h3>
+                        <h3 class="nvr-card-title font-display text-[15px] font-bold ink-primary truncate hover:underline cursor-pointer"
+                            onclick="exitStorageFullscreenIfActive(); switchTab('nvrs')"
+                            title="${escapeHtml(`${nvrName} · ${ip}:${port}${location ? ' · ' + location : ''}`)}">${escapeHtml(nvrName)}</h3>
                         <span id="nvrBadge_${nvrId}"></span>
                     </div>
-                    <p class="text-xs ink-muted font-mono mt-0.5 truncate">${escapeHtml(ip)}:${port}${location ? ` · ${escapeHtml(location)}` : ''}</p>
+                    <p class="nvr-card-subtitle text-xs ink-muted font-mono mt-0.5 truncate">${escapeHtml(ip)}:${port}${location ? ` · ${escapeHtml(location)}` : ''}</p>
                 </div>
                 <button type="button" id="nvrCamHeaderChip_${nvrId}"
                     onclick="exitStorageFullscreenIfActive(); openCameraMonitorForNvr(${nvrId}, 'configured')"
-                    class="badge badge-neutral cursor-pointer flex-shrink-0 font-mono"
+                    class="nvr-card-cam-chip badge badge-neutral cursor-pointer flex-shrink-0 font-mono"
                     title="Mở ma trận camera chi tiết của đầu ghi này">
                     <i class="ph ph-video-camera text-xs"></i>
                     <span id="nvrCamHeaderChipText_${nvrId}">--/--</span>
@@ -354,44 +362,44 @@ function _buildStorageCardTemplate(item) {
             </div>
 
             <!-- 2. Storage Cockpit Row (Side-by-Side Donut + Clean Telemetry) -->
-            <div class="flex items-center gap-2.5" id="nvrChartWrapper_${nvrId}">
+            <div class="nvr-card-cockpit flex items-center gap-2.5" id="nvrChartWrapper_${nvrId}">
                 <div class="nvr-storage-donut-wrap relative flex-shrink-0 flex items-center justify-center">
                     <canvas id="chartStorageNvr_${nvrId}"></canvas>
                     <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none px-1 text-center">
-                        <span id="nvrPctLabel_${nvrId}" class="text-[9.5px] ink-muted font-medium leading-none">Trống</span>
-                        <span id="nvrPct_${nvrId}" class="text-[14px] font-bold ink-online font-mono leading-none mt-0.5">--%</span>
-                        <span id="nvrCenterTime_${nvrId}" class="text-[10px] font-mono font-semibold ink-secondary mt-0.5 leading-none">--</span>
+                        <span id="nvrPctLabel_${nvrId}" class="nvr-donut-pct-label text-[9.5px] ink-muted font-medium leading-none">Trống</span>
+                        <span id="nvrPct_${nvrId}" class="nvr-donut-pct text-[14px] font-bold ink-online font-mono leading-none mt-0.5">--%</span>
+                        <span id="nvrCenterTime_${nvrId}" class="nvr-donut-time text-[10px] font-mono font-semibold ink-secondary mt-0.5 leading-none">--</span>
                     </div>
                 </div>
 
-                <div class="flex-1 min-w-0 space-y-1">
-                    <div id="nvrFreeBox_${nvrId}" class="flex items-center justify-between gap-1.5 px-2 py-0.5 rounded text-xs status-box-online">
+                <div class="flex-1 min-w-0 space-y-1.5">
+                    <div id="nvrFreeBox_${nvrId}" class="nvr-free-box flex items-center justify-between gap-1.5 px-2 py-0.5 rounded text-xs status-box-online">
                         <span id="nvrFreeLabel_${nvrId}" class="font-medium truncate">Trống:</span>
                         <span class="font-mono whitespace-nowrap">
-                            <strong id="nvrFree_${nvrId}" class="font-bold text-[12.5px]">--G</strong>
-                            <span class="opacity-75 text-[10.5px]">/<span id="nvrTot_${nvrId}">--G</span></span>
+                            <strong id="nvrFree_${nvrId}" class="nvr-free-val font-bold text-[12.5px]">--G</strong>
+                            <span class="nvr-tot-val opacity-75 text-[10.5px]">/<span id="nvrTot_${nvrId}">--G</span></span>
                         </span>
                     </div>
 
                     <div class="grid grid-cols-2 gap-1.5">
-                        <div class="surface-subtle px-2 py-0.5 flex flex-col justify-between min-w-0">
-                            <span class="text-[10.5px] ink-muted truncate">Tiêu hao</span>
-                            <span id="nvrBurnRate_${nvrId}" class="font-mono text-[11.5px] font-bold ink-primary truncate">-- GB/h</span>
+                        <div class="nvr-metric-box surface-subtle px-2 py-0.5 flex flex-col justify-between min-w-0">
+                            <span class="nvr-metric-label text-[10.5px] ink-muted truncate">Tiêu hao</span>
+                            <span id="nvrBurnRate_${nvrId}" class="nvr-metric-val font-mono text-[11.5px] font-bold ink-primary truncate">-- GB/h</span>
                         </div>
-                        <div id="nvrTimeBox_${nvrId}" class="status-box-online rounded-md px-2 py-0.5 flex flex-col justify-between min-w-0">
-                            <span id="nvrTimeLabel_${nvrId}" class="text-[10.5px] font-medium truncate">Còn ghi</span>
-                            <div id="nvrTimeRem_${nvrId}" class="font-mono text-[11.5px] font-bold leading-tight truncate">--</div>
+                        <div id="nvrTimeBox_${nvrId}" class="nvr-metric-box status-box-online rounded-md px-2 py-0.5 flex flex-col justify-between min-w-0">
+                            <span id="nvrTimeLabel_${nvrId}" class="nvr-metric-label text-[10.5px] font-medium truncate">Còn ghi</span>
+                            <div id="nvrTimeRem_${nvrId}" class="nvr-metric-val font-mono text-[11.5px] font-bold leading-tight truncate">--</div>
                         </div>
                     </div>
 
-                    <div id="nvrRunway_${nvrId}" class="text-[11px] font-medium px-2 py-0.5 rounded status-box-neutral flex items-center justify-between gap-1 truncate">
+                    <div id="nvrRunway_${nvrId}" class="nvr-runway-bar text-[11px] font-medium px-2 py-0.5 rounded status-box-neutral flex items-center justify-between gap-1 truncate">
                         <span class="truncate">Đang tính ca trực...</span>
                     </div>
                 </div>
             </div>
 
-            <!-- 3. Camera Live Status Section (Summary + Micro 32-Ch LED Bar + Status Line) -->
-            <div class="pt-1.5 border-t space-y-1.5" style="border-color: var(--border-default);">
+            <!-- 3A. Normal View: Live 32-Ch Camera LED Matrix (Hidden in TV Fullscreen Wallboard) -->
+            <div class="nvr-storage-cam-normal pt-1.5 border-t space-y-1.5" style="border-color: var(--border-default);">
                 <div class="nvr-storage-cam-label-row flex items-center justify-between gap-2 text-xs">
                     <div class="flex items-center gap-1.5 min-w-0">
                         <i class="ph ph-video-camera ink-muted text-sm flex-shrink-0"></i>
@@ -408,6 +416,44 @@ function _buildStorageCardTemplate(item) {
 
                 <div id="nvrCamFaults_${nvrId}" class="nvr-fault-strip text-xs px-2.5 py-1 rounded status-box-neutral flex items-center justify-between gap-1.5 min-h-[26px] overflow-hidden">
                     <span class="truncate">Đang đồng bộ kênh camera...</span>
+                </div>
+            </div>
+
+            <!-- 3B. TV Wallboard View: Real-Time & Shift HDD Usage Area Chart + Always-Visible Camera Online/Offline Row -->
+            <div class="nvr-storage-trend-wb pt-1.5 border-t" style="border-color: var(--border-default);">
+                <div class="nvr-trend-header">
+                    <span class="nvr-trend-title">
+                        <i class="ph ph-chart-line-up text-sm ink-brand"></i>
+                        <span>Xu hướng dùng HDD</span>
+                        <span id="nvrTrendSpan_${nvrId}" class="nvr-trend-span-pill">Gần đây</span>
+                    </span>
+                    <span id="nvrTrendDelta_${nvrId}" class="nvr-trend-delta font-mono">Đang đồng bộ...</span>
+                </div>
+                <div class="nvr-trend-canvas-wrap">
+                    <canvas id="chartTrendNvr_${nvrId}" aria-label="Biểu đồ miền mức sử dụng ổ cứng theo thời gian thực"></canvas>
+                    <div id="nvrTrendEmpty_${nvrId}" class="nvr-trend-empty hidden">Đang thu thập mẫu dung lượng...</div>
+                </div>
+                <div id="nvrWbCamRow_${nvrId}"
+                    onclick="exitStorageFullscreenIfActive(); openCameraMonitorForNvr(${nvrId}, 'configured')"
+                    class="nvr-wb-cam-row cursor-pointer"
+                    title="Bấm để mở Giám Sát Camera chi tiết của đầu ghi này">
+                    <div class="nvr-wb-cam-counts">
+                        <span class="nvr-wb-cam-label"><i class="ph ph-video-camera text-sm ink-brand"></i><span>Camera</span></span>
+                        <span class="nvr-wb-cam-pill nvr-wb-cam-on">
+                            <span class="wb-mini-dot" style="background-color: var(--status-online);"></span>
+                            <strong id="nvrWbCamOn_${nvrId}">--</strong> On
+                        </span>
+                        <span id="nvrWbCamOffPill_${nvrId}" class="nvr-wb-cam-pill nvr-wb-cam-off-zero">
+                            <span class="wb-mini-dot" style="background-color: var(--status-error);"></span>
+                            <strong id="nvrWbCamOff_${nvrId}">0</strong> Off
+                        </span>
+                    </div>
+                    <div id="nvrWbCamDetail_${nvrId}" class="nvr-wb-cam-detail">
+                        <div class="nvr-wb-cam-mini-track" aria-hidden="true">
+                            <div id="nvrWbCamMiniFill_${nvrId}" class="nvr-wb-cam-mini-fill" style="width: 100%;"></div>
+                        </div>
+                        <span id="nvrWbCamPct_${nvrId}" class="font-mono font-bold ink-online">100%</span>
+                    </div>
                 </div>
             </div>
 
@@ -438,33 +484,44 @@ function _buildCamOnlyCardTemplate(item) {
     return `
         <article id="cardNvrStorage_${nvrId}" class="nvr-camonly-card surface-panel p-3 flex flex-col justify-between gap-2">
             <!-- 1. Compact Header: Status Dot + Name + Camera Ratio Chip -->
-            <div class="flex items-start justify-between gap-2">
+            <div class="flex items-center justify-between gap-2">
                 <div class="min-w-0">
                     <div class="flex items-center gap-1.5 min-w-0">
-                        <span id="nvrColorDot_${nvrId}" class="w-2 h-2 rounded-full flex-shrink-0" style="background-color: var(--status-online);"></span>
-                        <h4 class="font-display text-[14px] font-bold ink-primary truncate hover:underline cursor-pointer"
+                        <span id="nvrColorDot_${nvrId}" class="w-2.5 h-2.5 rounded-full flex-shrink-0" style="background-color: var(--status-online);"></span>
+                        <h4 class="nvr-camonly-title font-display text-[14px] font-bold ink-primary truncate hover:underline cursor-pointer"
                             onclick="exitStorageFullscreenIfActive(); openCameraMonitorForNvr(${nvrId}, 'configured')"
-                            title="${escapeHtml(nvrName)} (${escapeHtml(ip)}:${port})">${escapeHtml(nvrName)}</h4>
+                            title="${escapeHtml(`${nvrName} · ${ip}:${port}${location ? ' · ' + location : ''}`)}">${escapeHtml(nvrName)}</h4>
                         <span id="nvrBadge_${nvrId}"></span>
                     </div>
-                    <p class="text-[11.5px] ink-muted font-mono truncate mt-0.5">${escapeHtml(ip)}:${port}${location ? ` · ${escapeHtml(location)}` : ''}</p>
+                    <p class="nvr-card-subtitle text-[11.5px] ink-muted font-mono truncate mt-0.5">${escapeHtml(ip)}:${port}${location ? ` · ${escapeHtml(location)}` : ''}</p>
                 </div>
                 <button type="button" id="nvrCamHeaderChip_${nvrId}"
                     onclick="exitStorageFullscreenIfActive(); openCameraMonitorForNvr(${nvrId}, 'configured')"
-                    class="badge badge-neutral cursor-pointer flex-shrink-0 font-mono text-[11px] py-0.5 px-2"
+                    class="nvr-card-cam-chip nvr-camonly-header-chip badge badge-neutral cursor-pointer flex-shrink-0 font-mono text-[11px] py-0.5 px-2"
                     title="Mở chi tiết ma trận camera của đầu ghi này">
                     <i class="ph ph-video-camera text-xs"></i>
                     <span id="nvrCamHeaderChipText_${nvrId}">--/--</span>
                 </button>
             </div>
 
-            <!-- 2. Thin Camera Health Progress Bar -->
+            <!-- 2A. TV Wallboard Hero Counter (Replaces 32/64-Ch Matrix on 55-inch TV for 3-5m Distance Legibility) -->
+            <div class="nvr-camonly-tv-hero cursor-pointer"
+                onclick="exitStorageFullscreenIfActive(); openCameraMonitorForNvr(${nvrId}, 'configured')"
+                title="Bấm để mở ma trận camera chi tiết của đầu ghi này">
+                <div class="flex items-baseline gap-1 min-w-0">
+                    <span id="nvrCamTvOnline_${nvrId}" class="nvr-camonly-tv-num ink-online">--</span>
+                    <span id="nvrCamTvTotal_${nvrId}" class="nvr-camonly-tv-den">/ --</span>
+                </div>
+                <span id="nvrCamTvStatusBadge_${nvrId}" class="nvr-camonly-tv-badge badge badge-online font-mono">--</span>
+            </div>
+
+            <!-- 2B. Thin Camera Health Progress Bar -->
             <div class="camonly-health-track" aria-hidden="true">
                 <div id="nvrCamHealthBar_${nvrId}" class="camonly-health-fill" style="width: 0%; background-color: var(--status-online);"></div>
             </div>
 
-            <!-- 3. Crisp 32-Ch Interactive LED Matrix -->
-            <div id="nvrCamMatrix_${nvrId}" class="dash-cam-led-grid" aria-label="Ma trận kênh camera"></div>
+            <!-- 3. Crisp 32-Ch Interactive LED Matrix (Normal Desktop View; hidden in TV Wallboard) -->
+            <div id="nvrCamMatrix_${nvrId}" class="nvr-camonly-matrix-normal dash-cam-led-grid" aria-label="Ma trận kênh camera"></div>
 
             <!-- 4. Compact 1-Line Fault / Stable Strip -->
             <div id="nvrCamFaults_${nvrId}" class="nvr-fault-strip text-xs px-2 py-1 rounded status-box-neutral flex items-center justify-between gap-1.5 min-h-[24px] overflow-hidden">
@@ -515,21 +572,21 @@ function _updateDashCardCameraSection(item) {
     const camHeaderChipText = document.getElementById(`nvrCamHeaderChipText_${nvrId}`);
     if (camHeaderChip && camHeaderChipText) {
         if (isNvrOffline) {
-            camHeaderChip.className = 'badge badge-offline cursor-pointer flex-shrink-0 font-mono text-[11px] py-0.5 px-2';
+            camHeaderChip.className = 'nvr-card-cam-chip badge badge-offline cursor-pointer flex-shrink-0 font-mono text-[11px] py-0.5 px-2';
             camHeaderChipText.textContent = 'NVR Off';
             camHeaderChip.onclick = () => {
                 exitStorageFullscreenIfActive();
                 openCameraMonitorForNvr(nvrId, 'configured');
             };
         } else if (camsOffline > 0) {
-            camHeaderChip.className = 'badge badge-offline cursor-pointer flex-shrink-0 font-mono text-[11px] py-0.5 px-2';
+            camHeaderChip.className = 'nvr-card-cam-chip badge badge-offline cursor-pointer flex-shrink-0 font-mono text-[11px] py-0.5 px-2';
             camHeaderChipText.textContent = `${camsOnline}/${camsConfigured} · ${camsOffline} Off`;
             camHeaderChip.onclick = () => {
                 exitStorageFullscreenIfActive();
                 openCameraMonitorForNvr(nvrId, 'offline');
             };
         } else if (camsWarning > 0) {
-            camHeaderChip.className = 'badge badge-warning cursor-pointer flex-shrink-0 font-mono text-[11px] py-0.5 px-2';
+            camHeaderChip.className = 'nvr-card-cam-chip badge badge-warning cursor-pointer flex-shrink-0 font-mono text-[11px] py-0.5 px-2';
             camHeaderChipText.textContent = `${camsOnline}/${camsConfigured} · ${camsWarning} CB`;
             camHeaderChip.onclick = () => {
                 exitStorageFullscreenIfActive();
@@ -537,15 +594,15 @@ function _updateDashCardCameraSection(item) {
             };
         } else if (camsConfigured > 0) {
             camHeaderChip.className = checkStorageEnabled
-                ? 'badge badge-info cursor-pointer flex-shrink-0 font-mono text-[11px] py-0.5 px-2'
-                : 'badge badge-online cursor-pointer flex-shrink-0 font-mono text-[11px] py-0.5 px-2';
+                ? 'nvr-card-cam-chip badge badge-info cursor-pointer flex-shrink-0 font-mono text-[11px] py-0.5 px-2'
+                : 'nvr-card-cam-chip badge badge-online cursor-pointer flex-shrink-0 font-mono text-[11px] py-0.5 px-2';
             camHeaderChipText.textContent = `${camsOnline}/${camsConfigured} On`;
             camHeaderChip.onclick = () => {
                 exitStorageFullscreenIfActive();
                 openCameraMonitorForNvr(nvrId, 'configured');
             };
         } else {
-            camHeaderChip.className = 'badge badge-neutral cursor-pointer flex-shrink-0 font-mono text-[11px] py-0.5 px-2';
+            camHeaderChip.className = 'nvr-card-cam-chip badge badge-neutral cursor-pointer flex-shrink-0 font-mono text-[11px] py-0.5 px-2';
             camHeaderChipText.textContent = '0 Cam';
             camHeaderChip.onclick = () => {
                 exitStorageFullscreenIfActive();
@@ -554,10 +611,13 @@ function _updateDashCardCameraSection(item) {
         }
     }
 
-    // Camera-Only Health Progress Bar & Accent Dot
+    // Camera-Only Health Progress Bar, Accent Dot & TV Distance Hero Counter
     if (!checkStorageEnabled) {
         const healthBarEl = document.getElementById(`nvrCamHealthBar_${nvrId}`);
         const colorDotEl = document.getElementById(`nvrColorDot_${nvrId}`);
+        const tvOnlineEl = document.getElementById(`nvrCamTvOnline_${nvrId}`);
+        const tvTotalEl = document.getElementById(`nvrCamTvTotal_${nvrId}`);
+        const tvBadgeEl = document.getElementById(`nvrCamTvStatusBadge_${nvrId}`);
         const onlinePct = camsConfigured > 0 ? Math.round((camsOnline / camsConfigured) * 100) : 0;
         const barColor = (isNvrOffline || camsOffline > 0)
             ? '#fb7185'
@@ -568,6 +628,82 @@ function _updateDashCardCameraSection(item) {
         }
         if (colorDotEl) {
             colorDotEl.style.backgroundColor = barColor;
+        }
+        if (tvOnlineEl && tvTotalEl && tvBadgeEl) {
+            if (isNvrOffline) {
+                tvOnlineEl.textContent = 'OFF';
+                tvOnlineEl.className = 'nvr-camonly-tv-num ink-error';
+                tvTotalEl.textContent = camsConfigured > 0 ? `/ ${camsConfigured}` : '';
+                tvBadgeEl.className = 'nvr-camonly-tv-badge badge badge-offline font-mono';
+                tvBadgeEl.textContent = 'NVR Off';
+            } else if (camsOffline > 0) {
+                tvOnlineEl.textContent = String(camsOnline);
+                tvOnlineEl.className = 'nvr-camonly-tv-num ink-error';
+                tvTotalEl.textContent = `/ ${camsConfigured}`;
+                tvBadgeEl.className = 'nvr-camonly-tv-badge badge badge-offline font-mono';
+                tvBadgeEl.textContent = `${camsOffline} Mất hình`;
+            } else if (camsWarning > 0) {
+                tvOnlineEl.textContent = String(camsOnline);
+                tvOnlineEl.className = 'nvr-camonly-tv-num ink-warning';
+                tvTotalEl.textContent = `/ ${camsConfigured}`;
+                tvBadgeEl.className = 'nvr-camonly-tv-badge badge badge-warning font-mono';
+                tvBadgeEl.textContent = `${camsWarning} Cảnh báo`;
+            } else if (camsConfigured > 0) {
+                tvOnlineEl.textContent = String(camsOnline);
+                tvOnlineEl.className = 'nvr-camonly-tv-num ink-online';
+                tvTotalEl.textContent = `/ ${camsConfigured}`;
+                tvBadgeEl.className = 'nvr-camonly-tv-badge badge badge-online font-mono';
+                tvBadgeEl.textContent = '100% On';
+            } else {
+                tvOnlineEl.textContent = '0';
+                tvOnlineEl.className = 'nvr-camonly-tv-num ink-muted';
+                tvTotalEl.textContent = '/ 0';
+                tvBadgeEl.className = 'nvr-camonly-tv-badge badge badge-neutral font-mono';
+                tvBadgeEl.textContent = 'Chưa quét';
+            }
+        }
+    } else {
+        // Storage NVR: Always-visible TV Wallboard Camera Online / Offline Telemetry Row
+        const wbCamRow = document.getElementById(`nvrWbCamRow_${nvrId}`);
+        const wbCamOn = document.getElementById(`nvrWbCamOn_${nvrId}`);
+        const wbCamOff = document.getElementById(`nvrWbCamOff_${nvrId}`);
+        const wbCamOffPill = document.getElementById(`nvrWbCamOffPill_${nvrId}`);
+        const wbCamDetail = document.getElementById(`nvrWbCamDetail_${nvrId}`);
+        if (wbCamOn) wbCamOn.textContent = String(camsOnline);
+        if (wbCamOff) wbCamOff.textContent = String(camsOffline);
+        if (wbCamOffPill) {
+            wbCamOffPill.className = camsOffline > 0
+                ? 'nvr-wb-cam-pill nvr-wb-cam-off-alert'
+                : 'nvr-wb-cam-pill nvr-wb-cam-off-zero';
+        }
+        if (wbCamRow) {
+            wbCamRow.classList.toggle('nvr-wb-cam-row-fault', isNvrOffline || camsOffline > 0);
+            wbCamRow.onclick = () => {
+                exitStorageFullscreenIfActive();
+                openCameraMonitorForNvr(nvrId, camsOffline > 0 ? 'offline' : 'configured');
+            };
+        }
+        if (wbCamDetail) {
+            const onPct = camsConfigured > 0 ? Math.round((camsOnline / camsConfigured) * 100) : 0;
+            if (isNvrOffline) {
+                wbCamDetail.innerHTML = '<span class="ink-error font-bold truncate">Mất kết nối đầu ghi</span>';
+            } else if (camsOffline > 0) {
+                const maxShow = 3;
+                const chList = offlineList.slice(0, maxShow).map(c => `CH${String(c.channel_no).padStart(2, '0')}`).join(', ');
+                const extra = offlineList.length > maxShow ? ` +${offlineList.length - maxShow}` : '';
+                wbCamDetail.innerHTML = `<span class="ink-error font-mono font-bold truncate">Mất: ${escapeHtml(chList || `${camsOffline} kênh`)}${extra}</span>`;
+            } else if (camsWarning > 0) {
+                wbCamDetail.innerHTML = `<span class="ink-warning font-mono font-bold truncate">${camsWarning} cảnh báo · ${onPct}%</span>`;
+            } else if (camsConfigured > 0) {
+                wbCamDetail.innerHTML = `
+                    <div class="nvr-wb-cam-mini-track" aria-hidden="true">
+                        <div class="nvr-wb-cam-mini-fill" style="width: ${onPct}%; background-color: #4ade80;"></div>
+                    </div>
+                    <span class="font-mono font-bold ink-online">${onPct}%</span>
+                `;
+            } else {
+                wbCamDetail.innerHTML = '<span class="ink-muted">Chưa quét</span>';
+            }
         }
     }
 
@@ -1457,6 +1593,255 @@ function _getNvrChartTheme(freePct, storageErr, isDark) {
     };
 }
 
+function _hexToRgba(hex, alpha) {
+    const clean = String(hex || '#38bdf8').replace('#', '');
+    if (clean.length !== 6) return `rgba(56, 189, 248, ${alpha})`;
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+function _formatTrendTickLabel(isoTs, isMultiDay) {
+    if (!isoTs) return '';
+    const d = new Date(isoTs);
+    if (Number.isNaN(d.getTime())) return '';
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mm = String(d.getMinutes()).padStart(2, '0');
+    if (isMultiDay) {
+        const dd = String(d.getDate()).padStart(2, '0');
+        const mo = String(d.getMonth() + 1).padStart(2, '0');
+        return `${dd}/${mo}`;
+    }
+    return `${hh}:${mm}`;
+}
+
+function _renderNvrTrendAreaChart(nvrId, ctxMeta) {
+    const canvas = document.getElementById(`chartTrendNvr_${nvrId}`);
+    const emptyEl = document.getElementById(`nvrTrendEmpty_${nvrId}`);
+    const spanEl = document.getElementById(`nvrTrendSpan_${nvrId}`);
+    const deltaEl = document.getElementById(`nvrTrendDelta_${nvrId}`);
+    if (!canvas) return;
+
+    if (!AppState.charts.nvrTrend) AppState.charts.nvrTrend = {};
+
+    const { storageErr, hasDiskData, usedPct, usedGNum, freeGNum, totalGNum, chartTheme, isDark } = ctxMeta;
+    if (storageErr || !hasDiskData) {
+        if (emptyEl) {
+            emptyEl.textContent = storageErr ? 'Khóa quyền đọc HDD (HTTP 403)' : 'Chưa có dữ liệu dung lượng';
+            emptyEl.classList.remove('hidden');
+        }
+        if (spanEl) spanEl.textContent = '--';
+        if (deltaEl) {
+            deltaEl.className = 'nvr-trend-delta font-mono ink-muted';
+            deltaEl.textContent = '--';
+        }
+        if (AppState.charts.nvrTrend[nvrId]) {
+            AppState.charts.nvrTrend[nvrId].destroy();
+            delete AppState.charts.nvrTrend[nvrId];
+        }
+        return;
+    }
+
+    if (emptyEl) emptyEl.classList.add('hidden');
+
+    const series = (AppState.storageHistory && AppState.storageHistory[String(nvrId)]) || null;
+    const rawPts = (series && Array.isArray(series.points) && series.points.length > 0)
+        ? series.points
+        : [{
+            ts: new Date().toISOString(),
+            used_pct: usedPct,
+            used_gb: usedGNum,
+            free_gb: freeGNum,
+            total_gb: totalGNum,
+        }];
+
+    const source = (series && series.source) || 'live_single';
+    const isFlat = Boolean(series && series.is_flat);
+    const deltaGb = Number(series && series.delta_used_gb) || 0;
+    const deltaPct = Number(series && series.delta_pct) || 0;
+    const spanHours = Number(series && series.span_hours) || 0;
+    const isMultiDay = source === 'shift_seed' || source === 'combined' || spanHours > 30;
+
+    if (spanEl) {
+        if (source === 'combined' || source === 'shift_seed') {
+            const days = Math.max(1, Math.round(spanHours / 24));
+            spanEl.textContent = days >= 2 ? `${days} ngày` : 'Gần đây';
+        } else if (source === 'realtime') {
+            spanEl.textContent = spanHours >= 20 ? '24h' : `${Math.max(1, Math.round(spanHours))}h`;
+        } else {
+            spanEl.textContent = 'Đang thu mẫu';
+        }
+    }
+
+    if (deltaEl) {
+        if (isFlat) {
+            deltaEl.className = 'nvr-trend-delta font-mono ink-error font-bold';
+            deltaEl.style.color = '';
+            deltaEl.innerHTML = '<i class="ph ph-warning mr-1"></i>Đứng yên &ge;30p';
+        } else if (rawPts.length < 2) {
+            deltaEl.className = 'nvr-trend-delta font-mono ink-secondary';
+            deltaEl.style.color = '';
+            deltaEl.textContent = `Hiện dùng ${usedPct}%`;
+        } else if (deltaGb > 0.5) {
+            deltaEl.className = 'nvr-trend-delta font-mono font-bold';
+            deltaEl.style.color = chartTheme.ink;
+            const gbTxt = Math.abs(deltaGb) >= 100 ? Math.round(deltaGb) : deltaGb.toFixed(1).replace(/\.0$/, '');
+            deltaEl.textContent = `Dùng ${usedPct}% (+${gbTxt}G)`;
+        } else if (deltaGb < -10) {
+            deltaEl.className = 'nvr-trend-delta font-mono ink-warning font-bold';
+            deltaEl.style.color = '';
+            deltaEl.textContent = `Xoay ổ · Dùng ${usedPct}%`;
+        } else {
+            deltaEl.className = 'nvr-trend-delta font-mono ink-secondary';
+            deltaEl.style.color = '';
+            deltaEl.textContent = `Đang dùng ${usedPct}%`;
+        }
+    }
+
+    // Ensure at least 2 chart coordinates when only 1 initial sample exists
+    const plotPts = rawPts.length === 1
+        ? [{ ...rawPts[0], _label: 'Bắt đầu' }, { ...rawPts[0], _label: 'Hiện tại' }]
+        : rawPts.map((p, idx) => ({
+            ...p,
+            _label: idx === rawPts.length - 1 ? 'Nay' : _formatTrendTickLabel(p.ts, isMultiDay),
+        }));
+
+    const labels = plotPts.map(p => p._label);
+    const values = plotPts.map(p => Number(p.used_pct) || 0);
+
+    // Intuitive Y-axis: use full 0–100% mountain view when multi-day sweep >= 12% (or single point)
+    // so the lush shaded area directly mirrors disk fullness; zoom cleanly for tight intraday ramps
+    const minVal = Math.min(...values);
+    const maxVal = Math.max(...values);
+    const rawSpan = maxVal - minVal;
+    let yMin = 0;
+    let yMax = 100;
+    if (rawPts.length >= 2 && rawSpan > 0 && rawSpan < 14) {
+        yMin = Math.max(0, Math.floor(minVal - Math.max(3, rawSpan * 0.45)));
+        yMax = Math.min(100, Math.ceil(maxVal + Math.max(3, rawSpan * 0.45)));
+        if (yMax - yMin < 10) {
+            const mid = (minVal + maxVal) / 2;
+            yMin = Math.max(0, Math.floor(mid - 5));
+            yMax = Math.min(100, Math.ceil(mid + 5));
+        }
+    }
+
+    const strokeHex = isFlat ? '#fb7185' : chartTheme.ring;
+    const gridColor = isDark ? 'rgba(148, 163, 184, 0.13)' : 'rgba(15, 23, 42, 0.08)';
+    const tickColor = isDark ? '#94a3b8' : '#64748b';
+    const topFillAlpha = isDark ? 0.5 : 0.36;
+    const botFillAlpha = isDark ? 0.05 : 0.04;
+
+    canvas._trendMeta = { plotPts, strokeHex, topFillAlpha, botFillAlpha };
+
+    const areaBgFn = (context) => {
+        const { ctx, chartArea } = context.chart;
+        const meta = context.chart.canvas._trendMeta || {};
+        const hex = meta.strokeHex || strokeHex;
+        if (!chartArea) return _hexToRgba(hex, 0.25);
+        const grad = ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+        grad.addColorStop(0, _hexToRgba(hex, meta.topFillAlpha ?? 0.46));
+        grad.addColorStop(0.7, _hexToRgba(hex, (meta.topFillAlpha ?? 0.46) * 0.35));
+        grad.addColorStop(1, _hexToRgba(hex, meta.botFillAlpha ?? 0.04));
+        return grad;
+    };
+
+    const existing = AppState.charts.nvrTrend[nvrId];
+    if (existing) {
+        existing.data.labels = labels;
+        existing.data.datasets[0].data = values;
+        existing.data.datasets[0].borderColor = strokeHex;
+        existing.data.datasets[0].pointBackgroundColor = strokeHex;
+        existing.data.datasets[0].pointRadius = values.map((_, idx) => (idx === values.length - 1 ? 4 : 0));
+        existing.options.scales.y.min = yMin;
+        existing.options.scales.y.max = yMax;
+        existing.options.scales.y.grid.color = gridColor;
+        existing.options.scales.y.ticks.color = tickColor;
+        existing.options.scales.x.ticks.color = tickColor;
+        existing.update('none');
+        return;
+    }
+
+    AppState.charts.nvrTrend[nvrId] = new Chart(canvas, {
+        type: 'line',
+        data: {
+            labels,
+            datasets: [{
+                label: 'Đã sử dụng (%)',
+                data: values,
+                borderColor: strokeHex,
+                backgroundColor: areaBgFn,
+                fill: 'start',
+                tension: 0.36,
+                borderWidth: 2.5,
+                pointRadius: values.map((_, idx) => (idx === values.length - 1 ? 4 : 0)),
+                pointHoverRadius: 5,
+                pointBackgroundColor: strokeHex,
+                pointBorderColor: isDark ? '#0f172a' : '#ffffff',
+                pointBorderWidth: 1.8,
+            }],
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: { duration: 280 },
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    callbacks: {
+                        title: (items) => {
+                            if (!items || !items.length) return '';
+                            const meta = items[0].chart.canvas._trendMeta || {};
+                            const pt = meta.plotPts && meta.plotPts[items[0].dataIndex];
+                            return pt && pt.ts ? formatDate(pt.ts) : items[0].label;
+                        },
+                        label: (ctx) => {
+                            const meta = ctx.chart.canvas._trendMeta || {};
+                            const pt = meta.plotPts && meta.plotPts[ctx.dataIndex];
+                            if (!pt) return ` Đã dùng: ${ctx.raw}%`;
+                            return ` Đã dùng: ${Number(pt.used_pct).toFixed(1)}% (${Number(pt.used_gb).toFixed(1)}G)`;
+                        },
+                        afterLabel: (ctx) => {
+                            const meta = ctx.chart.canvas._trendMeta || {};
+                            const pt = meta.plotPts && meta.plotPts[ctx.dataIndex];
+                            if (!pt) return '';
+                            return ` Còn trống: ${Number(pt.free_gb).toFixed(1)}G / ${Number(pt.total_gb).toFixed(1)}G`;
+                        },
+                    },
+                },
+            },
+            scales: {
+                x: {
+                    grid: { display: false },
+                    border: { display: false },
+                    ticks: {
+                        color: tickColor,
+                        maxTicksLimit: 4,
+                        autoSkip: true,
+                        maxRotation: 0,
+                        font: { family: '"JetBrains Mono", monospace', size: 10 },
+                    },
+                },
+                y: {
+                    min: yMin,
+                    max: yMax,
+                    border: { display: false },
+                    grid: { color: gridColor, drawTicks: false },
+                    ticks: {
+                        color: tickColor,
+                        maxTicksLimit: 3,
+                        padding: 4,
+                        font: { family: '"JetBrains Mono", monospace', size: 10 },
+                        callback: (v) => `${Math.round(v)}%`,
+                    },
+                },
+            },
+        },
+    });
+}
+
 function renderDashboardNvrStorage(items) {
     const workspace = document.getElementById('dashboardNvrStorageGrid');
     const loadingEl = document.getElementById('dashZonesLoading');
@@ -1476,6 +1861,9 @@ function renderDashboardNvrStorage(items) {
     if (!AppState.charts.nvrStorage) {
         AppState.charts.nvrStorage = {};
     }
+    if (!AppState.charts.nvrTrend) {
+        AppState.charts.nvrTrend = {};
+    }
     if (!AppState._dashCamChannelMap) {
         AppState._dashCamChannelMap = {};
     }
@@ -1493,7 +1881,11 @@ function renderDashboardNvrStorage(items) {
         Object.values(AppState.charts.nvrStorage).forEach(ch => {
             if (ch && typeof ch.destroy === 'function') ch.destroy();
         });
+        Object.values(AppState.charts.nvrTrend).forEach(ch => {
+            if (ch && typeof ch.destroy === 'function') ch.destroy();
+        });
         AppState.charts.nvrStorage = {};
+        AppState.charts.nvrTrend = {};
         AppState._nvrStorageGridIds = '';
         renderPaginationBar('dashNvrStoragePaginationBar', { total: 0 });
         renderPaginationBar('dashNvrCamOnlyPaginationBar', { total: 0 });
@@ -1546,7 +1938,11 @@ function renderDashboardNvrStorage(items) {
         Object.values(AppState.charts.nvrStorage).forEach(ch => {
             if (ch && typeof ch.destroy === 'function') ch.destroy();
         });
+        Object.values(AppState.charts.nvrTrend).forEach(ch => {
+            if (ch && typeof ch.destroy === 'function') ch.destroy();
+        });
         AppState.charts.nvrStorage = {};
+        AppState.charts.nvrTrend = {};
         AppState._nvrStorageGridIds = '';
         renderPaginationBar('dashNvrStoragePaginationBar', { total: 0 });
         renderPaginationBar('dashNvrCamOnlyPaginationBar', { total: 0 });
@@ -1582,10 +1978,10 @@ function renderDashboardNvrStorage(items) {
     if (pagedStorageItems.length > 0) _updateZoneHeaderStats('storage', storageItems);
     if (pagedCamOnlyItems.length > 0) _updateZoneHeaderStats('camera_only', camOnlyItems);
 
-    // Apply mathematically balanced symmetric column counts (zero orphan 1-card rows)
+    // Apply mathematically balanced symmetric column counts (6-col single row for 6 Cam-Only NVRs on TV)
     const storageMaxCols = isFullscreen ? (pagedStorageItems.length > 8 ? 5 : 4) : 4;
     const camOnlyMaxCols = isFullscreen
-        ? (pagedCamOnlyItems.length >= 11 ? 6 : 5)
+        ? (pagedCamOnlyItems.length >= 6 ? 6 : Math.max(3, pagedCamOnlyItems.length))
         : 4;
     zoneStorageGrid.dataset.cols = String(_pickBalancedCols(pagedStorageItems.length, storageMaxCols));
     zoneCamOnlyGrid.dataset.cols = String(_pickBalancedCols(pagedCamOnlyItems.length, camOnlyMaxCols));
@@ -1600,7 +1996,11 @@ function renderDashboardNvrStorage(items) {
         Object.values(AppState.charts.nvrStorage).forEach(ch => {
             if (ch && typeof ch.destroy === 'function') ch.destroy();
         });
+        Object.values(AppState.charts.nvrTrend || {}).forEach(ch => {
+            if (ch && typeof ch.destroy === 'function') ch.destroy();
+        });
         AppState.charts.nvrStorage = {};
+        AppState.charts.nvrTrend = {};
         AppState._nvrStorageGridIds = combinedSig;
 
         zoneStorageGrid.innerHTML = pagedStorageItems.map(_buildStorageCardTemplate).join('');
@@ -1687,7 +2087,7 @@ function renderDashboardNvrStorage(items) {
             if (totEl) totEl.textContent = '--';
             if (freeEl) freeEl.textContent = 'HTTP 403';
             if (freeBoxEl) {
-                freeBoxEl.className = 'flex items-center justify-between gap-1.5 px-2 py-0.5 rounded text-xs';
+                freeBoxEl.className = 'nvr-free-box flex items-center justify-between gap-1.5 px-2 py-0.5 rounded text-xs';
                 freeBoxEl.style.backgroundColor = chartTheme.boxBg;
                 freeBoxEl.style.border = `1px solid ${chartTheme.boxBorder}`;
                 freeBoxEl.style.color = chartTheme.ink;
@@ -1697,25 +2097,25 @@ function renderDashboardNvrStorage(items) {
             if (pctLabelEl) pctLabelEl.textContent = 'Quyền';
             if (pctEl) {
                 pctEl.textContent = '403';
-                pctEl.className = 'text-[14px] font-bold font-mono leading-none mt-0.5';
+                pctEl.className = 'nvr-donut-pct text-[14px] font-bold font-mono leading-none mt-0.5';
                 pctEl.style.color = chartTheme.ink;
             }
             if (centerTimeEl) {
                 centerTimeEl.textContent = 'Khóa HDD';
-                centerTimeEl.className = 'text-[10px] font-mono font-semibold ink-warning mt-0.5 leading-none';
+                centerTimeEl.className = 'nvr-donut-time text-[10px] font-mono font-semibold ink-warning mt-0.5 leading-none';
             }
             if (burnRateEl) burnRateEl.textContent = '-- GB/h';
-            if (timeBoxEl) timeBoxEl.className = 'status-box-warning rounded-md px-2 py-0.5 flex flex-col justify-between min-w-0';
+            if (timeBoxEl) timeBoxEl.className = 'nvr-metric-box status-box-warning rounded-md px-2 py-0.5 flex flex-col justify-between min-w-0';
             if (timeRemEl) timeRemEl.textContent = 'Thiếu quyền';
             if (runwayEl) {
-                runwayEl.className = 'text-[11px] font-medium px-2 py-0.5 rounded status-box-warning flex items-center justify-between gap-1 truncate';
+                runwayEl.className = 'nvr-runway-bar text-[11px] font-medium px-2 py-0.5 rounded status-box-warning flex items-center justify-between gap-1 truncate';
                 runwayEl.innerHTML = '<span class="truncate"><i class="ph ph-lock mr-1"></i>Bật quyền Store Management</span>';
             }
         } else {
             if (totEl) totEl.textContent = `${totalG}G`;
             if (freeEl) freeEl.textContent = `${freeG}G`;
             if (freeBoxEl) {
-                freeBoxEl.className = 'flex items-center justify-between gap-1.5 px-2 py-0.5 rounded text-xs';
+                freeBoxEl.className = 'nvr-free-box flex items-center justify-between gap-1.5 px-2 py-0.5 rounded text-xs';
                 freeBoxEl.style.backgroundColor = chartTheme.boxBg;
                 freeBoxEl.style.border = `1px solid ${chartTheme.boxBorder}`;
                 freeBoxEl.style.color = chartTheme.ink;
@@ -1725,20 +2125,20 @@ function renderDashboardNvrStorage(items) {
             if (pctLabelEl) pctLabelEl.textContent = 'Trống';
             if (pctEl) {
                 pctEl.textContent = `${freePct}%`;
-                pctEl.className = 'text-[14px] font-bold font-mono leading-none mt-0.5';
+                pctEl.className = 'nvr-donut-pct text-[14px] font-bold font-mono leading-none mt-0.5';
                 pctEl.style.color = chartTheme.ink;
             }
 
             if (!hasDiskData) {
                 if (centerTimeEl) {
                     centerTimeEl.textContent = 'Chưa có ổ';
-                    centerTimeEl.className = 'text-[10px] font-mono ink-muted mt-0.5 leading-none';
+                    centerTimeEl.className = 'nvr-donut-time text-[10px] font-mono ink-muted mt-0.5 leading-none';
                 }
                 if (burnRateEl) burnRateEl.textContent = '-- GB/h';
-                if (timeBoxEl) timeBoxEl.className = 'status-box-neutral rounded-md px-2 py-0.5 flex flex-col justify-between min-w-0';
+                if (timeBoxEl) timeBoxEl.className = 'nvr-metric-box status-box-neutral rounded-md px-2 py-0.5 flex flex-col justify-between min-w-0';
                 if (timeRemEl) timeRemEl.textContent = '--';
                 if (runwayEl) {
-                    runwayEl.className = 'text-[11px] font-medium px-2 py-0.5 rounded status-box-neutral flex items-center justify-between gap-1 truncate';
+                    runwayEl.className = 'nvr-runway-bar text-[11px] font-medium px-2 py-0.5 rounded status-box-neutral flex items-center justify-between gap-1 truncate';
                     runwayEl.innerHTML = '<span class="truncate">Chưa có dữ liệu ổ cứng</span>';
                 }
             } else {
@@ -1792,13 +2192,13 @@ function renderDashboardNvrStorage(items) {
 
                 if (centerTimeEl) {
                     centerTimeEl.textContent = centerTxt;
-                    centerTimeEl.className = `text-[10px] font-mono font-semibold mt-0.5 leading-none ${centerInk}`;
+                    centerTimeEl.className = `nvr-donut-time text-[10px] font-mono font-semibold mt-0.5 leading-none ${centerInk}`;
                 }
-                if (timeBoxEl) timeBoxEl.className = `${timeCls} rounded-md px-2 py-0.5 flex flex-col justify-between min-w-0`;
-                if (timeLabelEl) timeLabelEl.className = `text-[10.5px] font-medium truncate ${hoursRem >= 48 ? 'ink-muted' : ''}`;
+                if (timeBoxEl) timeBoxEl.className = `nvr-metric-box ${timeCls} rounded-md px-2 py-0.5 flex flex-col justify-between min-w-0`;
+                if (timeLabelEl) timeLabelEl.className = `nvr-metric-label text-[10.5px] font-medium truncate ${hoursRem >= 48 ? 'ink-muted' : ''}`;
                 if (timeRemEl) timeRemEl.innerHTML = timeHtml;
                 if (runwayEl) {
-                    runwayEl.className = `text-[11px] font-medium px-2 py-0.5 rounded ${runwayCls} flex items-center justify-between gap-1 truncate`;
+                    runwayEl.className = `nvr-runway-bar text-[11px] font-medium px-2 py-0.5 rounded ${runwayCls} flex items-center justify-between gap-1 truncate`;
                     runwayEl.innerHTML = runwayHtml;
                 }
             }
@@ -1888,6 +2288,20 @@ function renderDashboardNvrStorage(items) {
                     }
                 });
             }
+        }
+
+        // TV Wallboard Mode: Real-Time 24h HDD Usage Area Chart (only mounted when Wallboard fullscreen is active)
+        if (isFullscreen) {
+            _renderNvrTrendAreaChart(nvrId, {
+                storageErr: Boolean(storageErr),
+                hasDiskData,
+                usedPct,
+                usedGNum: parseFloat(usedG) || 0,
+                freeGNum: parseFloat(freeG) || 0,
+                totalGNum: parseFloat(totalG) || 0,
+                chartTheme,
+                isDark,
+            });
         }
     });
 
@@ -2262,12 +2676,17 @@ function _setStorageFullscreenUI(active) {
         renderDashboardNvrStorage(DashPagination.lastBreakdownItems);
     }
 
-    if (AppState.charts && AppState.charts.nvrStorage) {
-        requestAnimationFrame(() => {
-            Object.values(AppState.charts.nvrStorage).forEach(ch => {
+    if (AppState.charts) {
+        const resizeAllWallboardCharts = () => {
+            Object.values(AppState.charts.nvrStorage || {}).forEach(ch => {
                 if (ch && typeof ch.resize === 'function') ch.resize();
             });
-        });
+            Object.values(AppState.charts.nvrTrend || {}).forEach(ch => {
+                if (ch && typeof ch.resize === 'function') ch.resize();
+            });
+        };
+        requestAnimationFrame(resizeAllWallboardCharts);
+        setTimeout(resizeAllWallboardCharts, 140);
     }
 }
 
@@ -2312,6 +2731,15 @@ if (!window._storageFullscreenListenersBound) {
             if (section && section.classList.contains('storage-charts-fullscreen')) {
                 _setStorageFullscreenUI(false);
             }
+        } else if (AppState.charts) {
+            requestAnimationFrame(() => {
+                Object.values(AppState.charts.nvrStorage || {}).forEach(ch => {
+                    if (ch && typeof ch.resize === 'function') ch.resize();
+                });
+                Object.values(AppState.charts.nvrTrend || {}).forEach(ch => {
+                    if (ch && typeof ch.resize === 'function') ch.resize();
+                });
+            });
         }
     });
     document.addEventListener('keydown', (e) => {

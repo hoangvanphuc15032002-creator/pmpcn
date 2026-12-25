@@ -1,4 +1,6 @@
+from datetime import datetime, time as dt_time, timedelta, timezone
 from typing import Any, Dict, List, Optional
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy import String, cast, func, or_, select
@@ -11,6 +13,8 @@ from src.core.time_utils import to_utc_iso
 from src.models.camera import Camera
 from src.models.event_log import EventLog, EventSeverity, EventType
 from src.models.nvr import NVR, NVRStatus
+from src.models.nvr_storage_sample import NVRStorageSample
+from src.models.shift_inspection import ShiftInspection, ShiftType
 from src.schemas.stat_schema import DashboardStatsResponse, EventLogResponse, NVRStorageStat
 from src.services.shift_service import ShiftService
 from src.services.system_settings_service import SystemSettingsService
@@ -624,4 +628,236 @@ async def get_active_offline_cameras(
             })
 
     return offline_list
+
+
+def _normalize_utc_dt(dt: Optional[datetime]) -> datetime:
+    if dt is None:
+        return datetime.now(timezone.utc)
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def _downsample_points(points: List[Dict[str, Any]], max_points: int) -> List[Dict[str, Any]]:
+    """Evenly downsample a chronological point series while always keeping first and last samples."""
+    n = len(points)
+    if n <= max_points or max_points < 2:
+        return points
+    step = (n - 1) / (max_points - 1)
+    indices = [round(i * step) for i in range(max_points)]
+    # Preserve unique monotonic order and guarantee exact endpoints
+    indices[0] = 0
+    indices[-1] = n - 1
+    seen = set()
+    result = []
+    for idx in indices:
+        if idx not in seen:
+            seen.add(idx)
+            result.append(points[idx])
+    return result
+
+
+@router.get(
+    "/storage-history",
+    summary="Get Real-Time Per-NVR HDD Usage Time-Series for TV Wallboard Area Charts",
+)
+async def get_dashboard_storage_history(
+    hours: int = Query(24, ge=1, le=168, description="Lookback window in hours (default 24h)"),
+    max_points: int = Query(48, ge=8, le=120, description="Maximum points returned per NVR"),
+    db: AsyncSession = Depends(get_db),
+) -> Dict[str, Any]:
+    """Return chronological HDD usage series (% used & GB) for storage-monitored NVRs.
+
+    Uses live 5–15 min samples from `nvr_storage_samples`; gracefully seeds initial curve
+    from recent `shift_inspections` + current live HDD reading on day-1 cold starts so
+    Wallboard area charts show real data immediately without fabricating points.
+    """
+    now = datetime.now(timezone.utc)
+    cutoff = now - timedelta(hours=hours)
+
+    nvrs_res = await db.execute(
+        select(NVR).where(NVR.check_storage.is_(True)).order_by(NVR.id.asc())
+    )
+    storage_nvrs = nvrs_res.scalars().all()
+    nvr_ids = [n.id for n in storage_nvrs]
+
+    samples_by_nvr: Dict[int, List[NVRStorageSample]] = {nid: [] for nid in nvr_ids}
+    if nvr_ids:
+        samples_stmt = (
+            select(NVRStorageSample)
+            .where(
+                NVRStorageSample.nvr_id.in_(nvr_ids),
+                NVRStorageSample.sampled_at >= cutoff,
+            )
+            .order_by(NVRStorageSample.nvr_id.asc(), NVRStorageSample.sampled_at.asc(), NVRStorageSample.id.asc())
+        )
+        for row in (await db.execute(samples_stmt)).scalars().all():
+            samples_by_nvr.setdefault(row.nvr_id, []).append(row)
+
+    # Always pull recent ShiftInspection checkpoints (last 30 days) for storage NVRs so
+    # TV Wallboard area charts immediately display a rich, real multi-day usage curve
+    # (recording ramp + disk rotations) seamlessly connected to live 5–15 min samples.
+    shifts_by_nvr: Dict[int, List[ShiftInspection]] = {}
+    if nvr_ids:
+        shift_cutoff_date = (now - timedelta(days=30)).date()
+        shifts_stmt = (
+            select(ShiftInspection)
+            .where(
+                ShiftInspection.nvr_id.in_(nvr_ids),
+                ShiftInspection.inspection_date >= shift_cutoff_date,
+                ShiftInspection.total_bytes > 0,
+            )
+            .order_by(
+                ShiftInspection.nvr_id.asc(),
+                ShiftInspection.inspection_date.asc(),
+                ShiftInspection.created_at.asc(),
+            )
+        )
+        for s_row in (await db.execute(shifts_stmt)).scalars().all():
+            shifts_by_nvr.setdefault(s_row.nvr_id, []).append(s_row)
+
+    vn_tz = ZoneInfo("Asia/Ho_Chi_Minh")
+    series: Dict[str, Dict[str, Any]] = {}
+
+    for nvr in storage_nvrs:
+        live_rows = samples_by_nvr.get(nvr.id, [])
+        shift_rows = shifts_by_nvr.get(nvr.id, [])
+
+        # Build chronological shift checkpoints (strictly MORNING 07:00 -> AFTERNOON 14:00)
+        shift_points: List[Dict[str, Any]] = []
+        for sr in shift_rows:
+            tot_b = int(sr.total_bytes or 0)
+            if tot_b <= 0:
+                continue
+            shift_hour = 7 if sr.shift_type == ShiftType.MORNING else 14
+            shift_dt = datetime.combine(sr.inspection_date, dt_time(shift_hour, 0), tzinfo=vn_tz).astimezone(timezone.utc)
+            used_b = max(0, min(tot_b, int(sr.used_bytes or 0)))
+            free_b = max(0, tot_b - used_b)
+            free_g = round(free_b / (1024 ** 3), 2)
+            shift_points.append({
+                "ts": to_utc_iso(shift_dt),
+                "_dt": shift_dt,
+                "_used_bytes": used_b,
+                "_free_gb": free_g,
+                "used_gb": round(used_b / (1024 ** 3), 2),
+                "free_gb": free_g,
+                "total_gb": round(tot_b / (1024 ** 3), 2),
+                "used_pct": round((used_b / tot_b) * 100.0, 2),
+            })
+        shift_points.sort(key=lambda p: p["_dt"])
+        # Keep the latest 16 shift checkpoints (~8 days of real morning/afternoon history)
+        if len(shift_points) > 16:
+            shift_points = shift_points[-16:]
+
+        # Build chronological live 5–15 min samples
+        live_points: List[Dict[str, Any]] = []
+        for s in live_rows:
+            s_dt = _normalize_utc_dt(s.sampled_at)
+            free_g = round(s.free_bytes / (1024 ** 3), 2)
+            live_points.append({
+                "ts": to_utc_iso(s_dt),
+                "_dt": s_dt,
+                "_used_bytes": int(s.used_bytes),
+                "_free_gb": free_g,
+                "used_gb": round(s.used_bytes / (1024 ** 3), 2),
+                "free_gb": free_g,
+                "total_gb": round(s.total_bytes / (1024 ** 3), 2),
+                "used_pct": round(float(s.used_pct), 2),
+            })
+
+        # Merge shift history (strictly prior to live window) + live samples
+        raw_points: List[Dict[str, Any]] = []
+        if live_points and shift_points:
+            first_live_dt = live_points[0]["_dt"]
+            prior_shifts = [p for p in shift_points if p["_dt"] < first_live_dt]
+            raw_points = prior_shifts + live_points
+            source = "combined" if prior_shifts else "realtime"
+        elif len(live_points) >= 2:
+            raw_points = live_points
+            source = "realtime"
+        elif shift_points:
+            raw_points = list(shift_points)
+            source = "shift_seed"
+            if live_points and live_points[-1]["_dt"] > raw_points[-1]["_dt"]:
+                raw_points.append(live_points[-1])
+        else:
+            raw_points = list(live_points)
+            source = "live_single"
+
+        # Always append current live NVR HDD snapshot as rightmost point if newer
+        if isinstance(nvr.hdd_status, list):
+            t_b = sum(
+                int(d.get("total_bytes") or 0)
+                for d in nvr.hdd_status
+                if isinstance(d, dict) and not d.get("permission_denied")
+            )
+            u_b = sum(
+                max(0, min(int(d.get("total_bytes") or 0), int(d.get("used_bytes") or 0)))
+                for d in nvr.hdd_status
+                if isinstance(d, dict) and not d.get("permission_denied")
+            )
+            if t_b > 0:
+                f_b = max(0, t_b - u_b)
+                cur_dt = _normalize_utc_dt(nvr.last_polled_at or now)
+                if not raw_points or cur_dt > raw_points[-1]["_dt"]:
+                    free_g = round(f_b / (1024 ** 3), 2)
+                    raw_points.append({
+                        "ts": to_utc_iso(cur_dt),
+                        "_dt": cur_dt,
+                        "_used_bytes": u_b,
+                        "_free_gb": free_g,
+                        "used_gb": round(u_b / (1024 ** 3), 2),
+                        "free_gb": free_g,
+                        "total_gb": round(t_b / (1024 ** 3), 2),
+                        "used_pct": round((u_b / t_b) * 100.0, 2),
+                    })
+
+        # Compute window delta and 30-min freeze indicator strictly on live_points
+        delta_used_gb = 0.0
+        delta_pct = 0.0
+        span_hours = 0.0
+        is_flat = False
+        if len(raw_points) >= 2:
+            first_pt = raw_points[0]
+            last_pt = raw_points[-1]
+            delta_used_gb = round(last_pt["used_gb"] - first_pt["used_gb"], 1)
+            delta_pct = round(last_pt["used_pct"] - first_pt["used_pct"], 2)
+            span_hours = round(max(0.0, (last_pt["_dt"] - first_pt["_dt"]).total_seconds() / 3600.0), 1)
+
+        # Match StorageWatchdog 30-minute freeze signal (>= 30m span of live polls, < 5MB write, > 10GB free)
+        if len(live_points) >= 2 and live_points[-1]["_free_gb"] > 10.0:
+            last_live = live_points[-1]
+            ref_cutoff = last_live["_dt"] - timedelta(minutes=30)
+            older = [p for p in live_points if p["_dt"] <= ref_cutoff]
+            if older:
+                ref_pt = older[-1]
+                if abs(last_live["_used_bytes"] - ref_pt["_used_bytes"]) < (5 * 1024 * 1024):
+                    is_flat = True
+
+        clean_points = [
+            {
+                "ts": p["ts"],
+                "used_gb": p["used_gb"],
+                "free_gb": p["free_gb"],
+                "total_gb": p["total_gb"],
+                "used_pct": p["used_pct"],
+            }
+            for p in _downsample_points(raw_points, max_points)
+        ]
+
+        series[str(nvr.id)] = {
+            "nvr_id": nvr.id,
+            "source": source,
+            "delta_used_gb": delta_used_gb,
+            "delta_pct": delta_pct,
+            "span_hours": span_hours,
+            "is_flat": is_flat,
+            "points": clean_points,
+        }
+
+    return {
+        "hours": hours,
+        "generated_at": to_utc_iso(now),
+        "series": series,
+    }
 
