@@ -36,7 +36,7 @@ const ViewRouter = {
         if (this.cache.has(url)) {
             return this.cache.get(url);
         }
-        const cacheBustedUrl = `${url}?v=37`;
+        const cacheBustedUrl = `${url}?v=38`;
         const resp = await fetch(cacheBustedUrl);
         if (!resp.ok) {
             throw new Error(`Failed to load template [${url}]: HTTP ${resp.status}`);

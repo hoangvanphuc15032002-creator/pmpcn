@@ -1,6 +1,10 @@
 import base64
 import hashlib
+import hmac
 import logging
+import secrets
+import threading
+import time
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Optional
 
@@ -17,6 +21,74 @@ logger = logging.getLogger(__name__)
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 ENC_SECRET_PREFIX = "enc:v1:"
+
+# Bounded in-memory revoked JWT ID (jti) registry for explicit server-side logout
+MAX_REVOKED_JTIS = 10000
+_REVOKED_JTIS: Dict[str, float] = {}
+_revoked_jti_lock = threading.Lock()
+
+
+def compute_password_fingerprint(hashed_password: Optional[str]) -> str:
+    """Compute a short HMAC fingerprint of a user's password hash for token invalidation on password change."""
+    digest = hmac.new(
+        settings.JWT_SECRET_KEY.encode("utf-8"),
+        (hashed_password or "").encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+    return digest[:16]
+
+
+def verify_password_fingerprint(token_pfp: Optional[str], hashed_password: Optional[str]) -> bool:
+    """Verify JWT password fingerprint against current user hash (None allowed for legacy pre-upgrade tokens)."""
+    if not token_pfp:
+        return True
+    expected = compute_password_fingerprint(hashed_password)
+    return hmac.compare_digest(str(token_pfp), expected)
+
+
+def _prune_revoked_jtis_locked(now: float) -> None:
+    expired = [jti for jti, exp in _REVOKED_JTIS.items() if exp <= now]
+    for jti in expired:
+        _REVOKED_JTIS.pop(jti, None)
+    if len(_REVOKED_JTIS) > MAX_REVOKED_JTIS:
+        oldest = sorted(_REVOKED_JTIS.items(), key=lambda kv: kv[1])
+        excess = len(_REVOKED_JTIS) - MAX_REVOKED_JTIS
+        for jti, _ in oldest[:excess]:
+            _REVOKED_JTIS.pop(jti, None)
+
+
+def revoke_token_jti(jti: Optional[str], exp_timestamp: Optional[float]) -> None:
+    """Record a JWT ID as revoked until its natural expiration timestamp."""
+    if not jti:
+        return
+    now = time.time()
+    exp = float(exp_timestamp) if exp_timestamp else (now + settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60)
+    if exp <= now:
+        return
+    with _revoked_jti_lock:
+        _prune_revoked_jtis_locked(now)
+        _REVOKED_JTIS[str(jti)] = exp
+
+
+def is_token_jti_revoked(jti: Optional[str]) -> bool:
+    """Check whether a JWT ID has been explicitly revoked."""
+    if not jti:
+        return False
+    now = time.time()
+    with _revoked_jti_lock:
+        exp = _REVOKED_JTIS.get(str(jti))
+        if exp is None:
+            return False
+        if exp <= now:
+            _REVOKED_JTIS.pop(str(jti), None)
+            return False
+        return True
+
+
+def clear_revoked_tokens() -> None:
+    """Clear in-memory revoked JWT IDs (primarily for isolated test runs)."""
+    with _revoked_jti_lock:
+        _REVOKED_JTIS.clear()
 
 
 def _build_fernet() -> Fernet:
@@ -91,6 +163,7 @@ def create_access_token(
     to_encode: Dict[str, Any] = {
         "sub": subject,
         "role": role,
+        "jti": secrets.token_urlsafe(16),
         "iat": int(now.timestamp()),
         "exp": int(expire.timestamp()),
         "iss": settings.PROJECT_NAME,

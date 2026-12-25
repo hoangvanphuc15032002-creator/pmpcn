@@ -8,7 +8,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.core.config import settings
 from src.core.database import get_db
 from src.core.exceptions import AuthenticationError, ForbiddenError
-from src.core.security import decode_access_token
+from src.core.security import (
+    decode_access_token,
+    is_token_jti_revoked,
+    verify_password_fingerprint,
+)
 from src.models.user import User, UserRole
 
 oauth2_scheme = OAuth2PasswordBearer(
@@ -22,6 +26,9 @@ async def get_current_user(
 ) -> User:
     """Validate Bearer JWT token and retrieve the authenticated user from the database."""
     payload = decode_access_token(token)
+    if is_token_jti_revoked(payload.get("jti")):
+        raise AuthenticationError("Authentication token has been revoked.")
+
     username: str = payload.get("sub")
     if not username:
         raise AuthenticationError("Could not validate credentials: sub claim missing.")
@@ -35,6 +42,9 @@ async def get_current_user(
 
     if not user.is_active:
         raise ForbiddenError("User account is inactive. Please contact your administrator.")
+
+    if not verify_password_fingerprint(payload.get("pfp"), user.hashed_password):
+        raise AuthenticationError("Session invalidated after password change. Please sign in again.")
 
     return user
 

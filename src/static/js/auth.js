@@ -36,7 +36,141 @@ function showAppView() {
     applyRbacUI();
 }
 
+// =============================================================================
+// Silent Sliding Session Keep-Alive (24/7 Wallboard resilience + strict security)
+// =============================================================================
+let _sessionKeepAliveTimer = null;
+let _sessionRefreshPromise = null;
+let _sessionListenersBound = false;
+
+function _parseJwtPayload(token) {
+    if (!token || typeof token !== 'string') return null;
+    const parts = token.split('.');
+    if (parts.length !== 3) return null;
+    try {
+        let base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+        while (base64.length % 4 !== 0) base64 += '=';
+        return JSON.parse(atob(base64));
+    } catch {
+        return null;
+    }
+}
+
+function _shouldRefreshSessionToken(token) {
+    const payload = _parseJwtPayload(token);
+    if (!payload || !payload.exp) return false;
+    const nowSec = Date.now() / 1000;
+    const remainingSec = Number(payload.exp) - nowSec;
+    if (remainingSec <= 0) return false;
+
+    const iatSec = Number(payload.iat) || 0;
+    const totalSec = (payload.exp > iatSec && iatSec > 0)
+        ? (Number(payload.exp) - iatSec)
+        : (480 * 60);
+    // Refresh silently once <=35% lifetime remains (gives ~2h48m retry buffer on 8h tokens)
+    const thresholdSec = Math.min(totalSec * 0.5, Math.max(totalSec * 0.35, 60));
+    return remainingSec <= thresholdSec;
+}
+
+async function refreshSessionToken(force = false) {
+    const sentToken = AppState.token;
+    if (!sentToken) return false;
+    if (!force && !_shouldRefreshSessionToken(sentToken)) return false;
+    if (_sessionRefreshPromise) return _sessionRefreshPromise;
+
+    _sessionRefreshPromise = (async () => {
+        try {
+            const resp = await fetch(`${API_BASE}/auth/refresh`, {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/json',
+                    'Authorization': `Bearer ${sentToken}`,
+                },
+            });
+
+            if (resp.status === 401 || resp.status === 403) {
+                // Only expire session if another tab has not already swapped in a newer token
+                if (AppState.token === sentToken) {
+                    handleSessionExpired();
+                }
+                return false;
+            }
+
+            if (!resp.ok) {
+                console.warn(`Silent session refresh skipped (HTTP ${resp.status}); will retry.`);
+                return false;
+            }
+
+            const data = await resp.json();
+            if (data && data.access_token) {
+                AppState.token = data.access_token;
+                localStorage.setItem('nvr_access_token', data.access_token);
+                if (data.user) {
+                    AppState.currentUser = data.user;
+                    applyRbacUI();
+                }
+                return true;
+            }
+            return false;
+        } catch (err) {
+            // Network outage or temporary server restart: keep Wallboard alive & retry on next tick
+            console.warn('Silent session refresh temporarily unavailable; will retry:', err.message);
+            return false;
+        } finally {
+            _sessionRefreshPromise = null;
+        }
+    })();
+
+    return _sessionRefreshPromise;
+}
+
+function stopSessionKeepAlive() {
+    if (_sessionKeepAliveTimer) {
+        clearInterval(_sessionKeepAliveTimer);
+        _sessionKeepAliveTimer = null;
+    }
+}
+
+function startSessionKeepAlive() {
+    stopSessionKeepAlive();
+    if (!AppState.token) return;
+
+    if (!_sessionListenersBound) {
+        _sessionListenersBound = true;
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && AppState.token) {
+                refreshSessionToken(false);
+            }
+        });
+        window.addEventListener('online', () => {
+            if (AppState.token) {
+                refreshSessionToken(false);
+            }
+        });
+        window.addEventListener('storage', (e) => {
+            if (e.key !== 'nvr_access_token') return;
+            if (e.newValue && AppState.token) {
+                AppState.token = e.newValue;
+            } else if (!e.newValue && AppState.token) {
+                clearSession();
+            }
+        });
+    }
+
+    // Immediate check on login/reload + lightweight 60s local expiry check
+    refreshSessionToken(false);
+    _sessionKeepAliveTimer = setInterval(() => {
+        if (AppState.token && AppState.currentUser) {
+            refreshSessionToken(false);
+        }
+    }, 60 * 1000);
+}
+
 function clearSession() {
+    stopSessionKeepAlive();
+    if (typeof exitStorageFullscreenIfActive === 'function') {
+        exitStorageFullscreenIfActive();
+    }
     if (typeof closeRealtimeEventStream === 'function') {
         closeRealtimeEventStream();
     }
@@ -87,6 +221,7 @@ async function handleLoginSubmit(event) {
 
         showToast(`Xin chào, ${data.user.username}! Đăng nhập thành công.`);
         showAppView();
+        startSessionKeepAlive();
         if (typeof initRealtimeEventStream === 'function') {
             initRealtimeEventStream();
         }
@@ -135,8 +270,23 @@ function logout() {
         cancelButtonText: 'Hủy',
         background: isLight ? '#ffffff' : '#101216',
         color: isLight ? '#111317' : '#f4f4f6',
-    }).then((result) => {
+    }).then(async (result) => {
         if (result.isConfirmed) {
+            const activeToken = AppState.token;
+            if (activeToken) {
+                try {
+                    await fetch(`${API_BASE}/auth/logout`, {
+                        method: 'POST',
+                        headers: {
+                            'Accept': 'application/json',
+                            'Authorization': `Bearer ${activeToken}`,
+                        },
+                        keepalive: true,
+                    });
+                } catch {
+                    // Proceed with client-side session cleanup even if server is unreachable
+                }
+            }
             clearSession();
             showToast('Đã đăng xuất an toàn');
         }
