@@ -737,13 +737,13 @@ body.storage-wallboard-active #modalPollingSettings {
 }
 
 .storage-charts-fullscreen #wallboardHeaderBar {
-    padding: 0.35rem 1rem !important;
+    padding: 0.26rem 0.95rem !important;
     background-color: var(--bg-surface) !important;
     flex-shrink: 0;
 }
 
 .storage-charts-fullscreen #wallboardHeaderBar .section-title {
-    font-size: 1.15rem !important;
+    font-size: 1.125rem !important;
     font-weight: 800 !important;
 }
 
@@ -1362,21 +1362,21 @@ html.dark .wb-hdd-seg-bar {
 
 .storage-charts-fullscreen #dashboardNvrStorageGrid {
     flex: 1 1 auto;
-    padding: 0.5rem 0.95rem 0.65rem !important;
-    gap: 0.7rem !important;
+    padding: 0.35rem 0.9rem 0.4rem !important;
+    gap: 0.45rem !important;
     justify-content: safe center;
 }
 
 .storage-charts-fullscreen .dash-fleet-zone {
-    gap: 0.5rem !important;
+    gap: 0.35rem !important;
 }
 
 .storage-charts-fullscreen .dash-fleet-zone-camonly {
-    padding-top: 0.6rem !important;
+    padding-top: 0.38rem !important;
 }
 
 .storage-charts-fullscreen .dash-zone-header {
-    padding: 0.38rem 0.85rem !important;
+    padding: 0.28rem 0.85rem !important;
     border-radius: 8px;
 }
 
@@ -1412,20 +1412,20 @@ html.dark .wb-hdd-seg-bar {
 }
 
 .storage-charts-fullscreen .nvr-storage-grid {
-    --grid-gap: 0.65rem;
+    --grid-gap: 0.5rem;
 }
 
 .storage-charts-fullscreen .nvr-camonly-grid {
-    --grid-gap: 0.6rem;
+    --grid-gap: 0.5rem;
 }
 
 .storage-charts-fullscreen .nvr-storage-card {
-    padding: 0.62rem 0.82rem !important;
-    gap: 0.48rem !important;
+    padding: 0.48rem 0.76rem !important;
+    gap: 0.34rem !important;
 }
 
 .storage-charts-fullscreen .nvr-storage-card-header {
-    padding-bottom: 0.38rem !important;
+    padding-bottom: 0.28rem !important;
 }
 
 .storage-charts-fullscreen .nvr-card-subtitle {
@@ -1529,7 +1529,8 @@ html.dark .wb-hdd-seg-bar {
 .storage-charts-fullscreen .nvr-storage-trend-wb {
     display: flex;
     flex-direction: column;
-    gap: 0.3rem;
+    gap: 0.22rem;
+    padding-top: 0.3rem !important;
 }
 
 .nvr-trend-header {
@@ -1744,13 +1745,13 @@ html.dark .wb-hdd-seg-bar {
    ============================================================================= */
 @media (min-width: 1500px) {
     .storage-charts-fullscreen .wb-hud-strip {
-        padding: 0.5rem 1rem 0.55rem !important;
-        gap: 0.75rem !important;
+        padding: 0.38rem 0.95rem 0.42rem !important;
+        gap: 0.68rem !important;
     }
 
     .storage-charts-fullscreen .wb-hud-pod {
-        padding: 0.58rem 0.95rem !important;
-        gap: 0.85rem !important;
+        padding: 0.44rem 0.88rem !important;
+        gap: 0.78rem !important;
     }
 
     .storage-charts-fullscreen .wb-hud-pod::before {
@@ -1759,89 +1760,89 @@ html.dark .wb-hdd-seg-bar {
 
     .storage-charts-fullscreen .wb-hud-gauge,
     .storage-charts-fullscreen .wb-hud-svg {
-        width: 70px !important;
-        height: 70px !important;
+        width: 66px !important;
+        height: 66px !important;
     }
 
     .storage-charts-fullscreen .wb-hud-ring-num {
-        font-size: 1.1rem !important;
+        font-size: 1.0625rem !important;
     }
 
     .storage-charts-fullscreen #wbHudHeartIcon {
-        font-size: 1.85rem !important;
+        font-size: 1.75rem !important;
     }
 
     .storage-charts-fullscreen .wb-hud-body {
-        gap: 0.34rem !important;
+        gap: 0.24rem !important;
     }
 
     .storage-charts-fullscreen .wb-hud-label {
-        font-size: 0.85rem !important;
+        font-size: 0.84rem !important;
         font-weight: 800 !important;
         letter-spacing: 0.03em;
     }
 
     .storage-charts-fullscreen .wb-hud-icon-pill {
-        width: 24px !important;
-        height: 24px !important;
+        width: 22px !important;
+        height: 22px !important;
         border-radius: 6px !important;
     }
 
     .storage-charts-fullscreen .wb-hud-icon-pill i {
-        font-size: 0.9rem !important;
+        font-size: 0.85rem !important;
     }
 
     .storage-charts-fullscreen .wb-hud-value {
-        font-size: 1.95rem !important;
+        font-size: 1.85rem !important;
         line-height: 1.02 !important;
     }
 
     .storage-charts-fullscreen .wb-hud-value-compact {
-        font-size: 1.55rem !important;
+        font-size: 1.48rem !important;
     }
 
     .storage-charts-fullscreen .wb-hud-unit {
-        font-size: 0.9rem !important;
+        font-size: 0.88rem !important;
         font-weight: 700 !important;
     }
 
     .storage-charts-fullscreen .wb-hud-stat-pill,
     .storage-charts-fullscreen .wb-hud-action-pill,
     .storage-charts-fullscreen .wb-hud-top .badge {
-        font-size: 0.825rem !important;
+        font-size: 0.8rem !important;
         font-weight: 700 !important;
-        padding: 0.16rem 0.56rem !important;
+        padding: 0.12rem 0.52rem !important;
     }
 
     .storage-charts-fullscreen #wbHudNvrSplit {
-        font-size: 0.84375rem !important;
+        font-size: 0.82rem !important;
         font-weight: 700 !important;
     }
 
     .storage-charts-fullscreen .wb-hud-nodes {
         gap: 5px !important;
-        min-height: 14px !important;
+        min-height: 12px !important;
     }
 
     .storage-charts-fullscreen .wb-hud-node {
-        height: 13px !important;
+        height: 12px !important;
         border-radius: 4px !important;
     }
 
     .storage-charts-fullscreen .wb-hud-cap-track {
-        height: 10px !important;
+        height: 9px !important;
     }
 
     .storage-charts-fullscreen .wb-hdd-seg-bar {
-        height: 16px !important;
-        border-radius: 7px !important;
+        height: 14px !important;
+        border-radius: 6px !important;
     }
 
     .storage-charts-fullscreen .wb-hud-foot,
     .storage-charts-fullscreen .wb-hdd-legend {
-        font-size: 0.825rem !important;
+        font-size: 0.8rem !important;
         font-weight: 600 !important;
-        min-height: 17px !important;
+        min-height: 15px !important;
     }
 
     .storage-charts-fullscreen .wb-hdd-dot {
@@ -1850,36 +1851,36 @@ html.dark .wb-hdd-seg-bar {
     }
 
     .storage-charts-fullscreen .wb-mini-dot {
-        width: 8px !important;
-        height: 8px !important;
+        width: 7px !important;
+        height: 7px !important;
     }
 
     .storage-charts-fullscreen .dash-zone-header {
-        padding: 0.44rem 0.95rem !important;
+        padding: 0.28rem 0.88rem !important;
     }
 
     .storage-charts-fullscreen .dash-zone-accent {
         width: 5px;
-        height: 24px;
+        height: 22px;
     }
 
     .storage-charts-fullscreen .dash-zone-icon {
-        font-size: 1.4rem !important;
+        font-size: 1.32rem !important;
     }
 
     .storage-charts-fullscreen .dash-zone-title {
-        font-size: 1.28rem !important;
+        font-size: 1.24rem !important;
         font-weight: 800 !important;
     }
 
     .storage-charts-fullscreen .dash-zone-badge {
-        font-size: 0.875rem !important;
-        padding: 0.18rem 0.65rem !important;
+        font-size: 0.84375rem !important;
+        padding: 0.14rem 0.58rem !important;
     }
 
     .storage-charts-fullscreen .dash-zone-legend {
-        font-size: 0.825rem !important;
-        gap: 0.9rem !important;
+        font-size: 0.8125rem !important;
+        gap: 0.85rem !important;
     }
 
     .storage-charts-fullscreen .dash-legend-dot {
@@ -1888,122 +1889,130 @@ html.dark .wb-hdd-seg-bar {
     }
 
     .storage-charts-fullscreen .nvr-storage-card {
-        padding: 0.56rem 0.82rem !important;
-        gap: 0.4rem !important;
+        padding: 0.44rem 0.78rem !important;
+        gap: 0.3rem !important;
     }
 
     .storage-charts-fullscreen .nvr-card-title {
-        font-size: 1.2rem !important;
+        font-size: 1.18rem !important;
     }
 
     .storage-charts-fullscreen .nvr-camonly-title {
-        font-size: 1.15rem !important;
+        font-size: 1.12rem !important;
     }
 
     .storage-charts-fullscreen .nvr-card-cam-chip {
-        font-size: 0.84375rem !important;
-        padding: 0.16rem 0.52rem !important;
+        font-size: 0.825rem !important;
+        padding: 0.12rem 0.48rem !important;
     }
 
     .storage-charts-fullscreen .nvr-card-cockpit {
-        gap: 0.78rem !important;
+        gap: 0.72rem !important;
+    }
+
+    .storage-charts-fullscreen .nvr-card-cockpit .space-y-1\.5 > :not([hidden]) ~ :not([hidden]) {
+        margin-top: 0.22rem !important;
     }
 
     .storage-charts-fullscreen .nvr-storage-donut-wrap {
-        width: 108px !important;
-        height: 108px !important;
+        width: 100px !important;
+        height: 100px !important;
     }
 
     .storage-charts-fullscreen .nvr-trend-title {
-        font-size: 0.78rem !important;
+        font-size: 0.76rem !important;
     }
 
     .storage-charts-fullscreen .nvr-trend-span-pill {
-        font-size: 0.7rem !important;
+        font-size: 0.68rem !important;
     }
 
     .storage-charts-fullscreen .nvr-trend-delta {
-        font-size: 0.8rem !important;
+        font-size: 0.78rem !important;
     }
 
     .storage-charts-fullscreen .nvr-trend-canvas-wrap {
-        height: 60px !important;
+        height: 54px !important;
     }
 
     .storage-charts-fullscreen .nvr-wb-cam-row {
-        padding: 0.2rem 0.52rem !important;
-        font-size: 0.8125rem !important;
+        padding: 0.15rem 0.48rem !important;
+        font-size: 0.8rem !important;
     }
 
     .storage-charts-fullscreen .nvr-wb-cam-pill {
-        font-size: 0.78rem !important;
-        padding: 0.08rem 0.45rem !important;
+        font-size: 0.76rem !important;
+        padding: 0.05rem 0.42rem !important;
     }
 
     .storage-charts-fullscreen .nvr-camonly-card {
-        padding: 0.52rem 0.75rem !important;
-        gap: 0.34rem !important;
+        padding: 0.42rem 0.72rem !important;
+        gap: 0.26rem !important;
+    }
+
+    .storage-charts-fullscreen .nvr-camonly-tv-hero {
+        padding: 0.04rem 0 !important;
     }
 
     .storage-charts-fullscreen .nvr-camonly-tv-num {
-        font-size: 1.85rem !important;
+        font-size: 1.78rem !important;
     }
 
     .storage-charts-fullscreen .nvr-camonly-tv-den {
-        font-size: 0.96rem !important;
+        font-size: 0.94rem !important;
     }
 
     .storage-charts-fullscreen .nvr-camonly-tv-badge {
-        font-size: 0.8125rem !important;
-        padding: 0.15rem 0.52rem !important;
+        font-size: 0.8rem !important;
+        padding: 0.12rem 0.48rem !important;
     }
 
     .storage-charts-fullscreen .camonly-health-track {
-        height: 7px !important;
+        height: 6px !important;
     }
 
     .storage-charts-fullscreen .nvr-donut-pct-label {
-        font-size: 0.72rem !important;
+        font-size: 0.7rem !important;
     }
 
     .storage-charts-fullscreen .nvr-donut-pct {
-        font-size: 1.22rem !important;
+        font-size: 1.15rem !important;
         letter-spacing: -0.04em;
     }
 
     .storage-charts-fullscreen .nvr-donut-time {
-        font-size: 0.75rem !important;
+        font-size: 0.72rem !important;
         letter-spacing: -0.02em;
     }
 
     .storage-charts-fullscreen .nvr-free-box {
-        padding: 0.22rem 0.55rem !important;
-        font-size: 0.84375rem !important;
+        padding: 0.16rem 0.5rem !important;
+        font-size: 0.82rem !important;
     }
 
     .storage-charts-fullscreen .nvr-free-val {
-        font-size: 1.05rem !important;
+        font-size: 1.02rem !important;
     }
 
     .storage-charts-fullscreen .nvr-tot-val {
-        font-size: 0.78rem !important;
+        font-size: 0.76rem !important;
     }
 
     .storage-charts-fullscreen .nvr-metric-box {
-        padding: 0.2rem 0.55rem !important;
+        padding: 0.15rem 0.5rem !important;
     }
 
     .storage-charts-fullscreen .nvr-metric-label {
-        font-size: 0.72rem !important;
+        font-size: 0.7rem !important;
     }
 
     .storage-charts-fullscreen .nvr-metric-val {
-        font-size: 0.9rem !important;
+        font-size: 0.88rem !important;
     }
 
     .storage-charts-fullscreen .nvr-runway-bar {
-        font-size: 0.8125rem !important;
-        padding: 0.2rem 0.55rem !important;
+        font-size: 0.79rem !important;
+        padding: 0.14rem 0.5rem !important;
     }
 
     .storage-charts-fullscreen .dash-cam-led {
@@ -2012,9 +2021,48 @@ html.dark .wb-hdd-seg-bar {
     }
 
     .storage-charts-fullscreen .nvr-fault-strip {
-        min-height: 25px !important;
-        padding: 0.18rem 0.52rem !important;
-        font-size: 0.8125rem !important;
+        min-height: 22px !important;
+        padding: 0.12rem 0.48rem !important;
+        font-size: 0.79rem !important;
+    }
+}
+
+/* Extra vertical guard for 1920x1080 maximized windows without F11 (viewport height <= 1015px) */
+@media (min-width: 1500px) and (max-height: 1015px) {
+    .storage-charts-fullscreen .wb-hud-strip {
+        padding: 0.28rem 0.9rem 0.32rem !important;
+    }
+    .storage-charts-fullscreen .wb-hud-pod {
+        padding: 0.35rem 0.8rem !important;
+    }
+    .storage-charts-fullscreen .wb-hud-gauge,
+    .storage-charts-fullscreen .wb-hud-svg {
+        width: 58px !important;
+        height: 58px !important;
+    }
+    .storage-charts-fullscreen .wb-hud-value {
+        font-size: 1.65rem !important;
+    }
+    .storage-charts-fullscreen .wb-hud-value-compact {
+        font-size: 1.35rem !important;
+    }
+    .storage-charts-fullscreen .nvr-storage-donut-wrap {
+        width: 90px !important;
+        height: 90px !important;
+    }
+    .storage-charts-fullscreen .nvr-trend-canvas-wrap {
+        height: 46px !important;
+    }
+    .storage-charts-fullscreen .nvr-storage-card {
+        padding: 0.36rem 0.72rem !important;
+        gap: 0.24rem !important;
+    }
+    .storage-charts-fullscreen .nvr-camonly-card {
+        padding: 0.34rem 0.66rem !important;
+        gap: 0.2rem !important;
+    }
+    .storage-charts-fullscreen .nvr-camonly-tv-num {
+        font-size: 1.55rem !important;
     }
 }
 
