@@ -881,7 +881,7 @@ function _bindWbHddSegmentInteractions(barEl, legendEl) {
 
 function _setSvgRingPct(el, pct, color) {
     if (!el) return;
-    const circumference = 144.51; // 2 * PI * 23
+    const circumference = 163.36; // 2 * PI * 26
     const clamped = Math.max(0, Math.min(100, Number(pct) || 0));
     el.style.strokeDashoffset = (circumference * (1 - clamped / 100)).toFixed(2);
     if (color) el.style.stroke = color;
@@ -896,7 +896,7 @@ function renderWallboardTelemetryHud(stats, breakdownItems, storageMeta) {
     const isDark = document.documentElement.classList.contains('dark');
     const items = Array.isArray(breakdownItems) ? breakdownItems : [];
 
-    // 1. NVR Fleet Pod + Live Per-NVR Status Node Strip
+    // 1. NVR Fleet Pod + Interactive Per-NVR Status Node Strip
     const totalNvrs = Number(stats.total_nvrs) || items.length;
     const onlineNvrs = Number(stats.online_nvrs) || 0;
     const warningNvrs = Number(stats.warning_nvrs) || 0;
@@ -907,19 +907,21 @@ function renderWallboardTelemetryHud(stats, breakdownItems, storageMeta) {
 
     _setSvgRingPct(document.getElementById('wbHudNvrRing'), nvrPct, nvrColor);
     const nvrTotalEl = document.getElementById('wbHudNvrTotalVal');
+    const nvrHeroEl = document.getElementById('wbHudNvrHeroVal');
     const nvrOnEl = document.getElementById('wbHudNvrOnline');
     const nvrOffEl = document.getElementById('wbHudNvrOffline');
     const nvrSplitEl = document.getElementById('wbHudNvrSplit');
     const nvrPod = document.getElementById('wbHudPodNvr');
-    if (nvrTotalEl) nvrTotalEl.textContent = String(totalNvrs);
+    if (nvrTotalEl) nvrTotalEl.textContent = totalNvrs > 0 ? `${nvrPct}%` : '--%';
+    if (nvrHeroEl) nvrHeroEl.textContent = String(totalNvrs);
     if (nvrOnEl) nvrOnEl.textContent = String(onlineNvrs);
     if (nvrOffEl) nvrOffEl.textContent = String(offlineNvrs);
     if (nvrSplitEl) {
         const sCnt = effectiveMeta.storageMonitoredCount !== undefined ? effectiveMeta.storageMonitoredCount : items.filter(i => i.check_storage !== false).length;
         const cCnt = effectiveMeta.cameraOnlyCount !== undefined ? effectiveMeta.cameraOnlyCount : items.filter(i => i.check_storage === false).length;
         nvrSplitEl.textContent = cCnt > 0
-            ? `${sCnt} Ổ cứng & Cam · ${cCnt} Chỉ Camera`
-            : `${sCnt} đầu ghi giám sát Ổ cứng & Camera`;
+            ? `${sCnt} HDD · ${cCnt} Cam`
+            : `${sCnt} HDD & Cam`;
     }
     if (nvrPod) {
         nvrPod.classList.remove('wb-hud-accent-brand', 'wb-hud-accent-warning', 'wb-hud-accent-error');
@@ -928,7 +930,17 @@ function renderWallboardTelemetryHud(stats, breakdownItems, storageMeta) {
 
     const nodesEl = document.getElementById('wbHudNvrNodes');
     if (nodesEl) {
+        if (!nodesEl._wbNodeClickBound) {
+            nodesEl._wbNodeClickBound = true;
+            nodesEl.addEventListener('click', (e) => {
+                const node = e.target.closest('[data-nvr-id]');
+                if (node && node.dataset.nvrId) {
+                    _focusWallboardNvrCard(Number(node.dataset.nvrId));
+                }
+            });
+        }
         nodesEl.innerHTML = items.map(nvr => {
+            const nvrId = nvr.nvr_id || nvr.id;
             const st = (nvr.status || 'OFFLINE').toUpperCase();
             const isStorage = nvr.check_storage !== false;
             const hasCamFault = (Number(nvr.cameras_offline) || 0) > 0;
@@ -938,7 +950,7 @@ function renderWallboardTelemetryHud(stats, breakdownItems, storageMeta) {
             const name = nvr.nvr_name || nvr.name || 'NVR';
             const camTxt = `${Number(nvr.cameras_online) || 0}/${Number(nvr.cameras_configured) || 0} Cam`;
             const roleTxt = isStorage ? 'Ổ cứng & Cam' : 'Chỉ Cam';
-            return `<span class="wb-hud-node ${cls}" title="${escapeHtml(`${name} (${roleTxt}) · ${st} · ${camTxt}`)}"></span>`;
+            return `<span class="wb-hud-node ${cls}" data-nvr-id="${nvrId}" title="${escapeHtml(`${name} (${roleTxt}) · ${st} · ${camTxt} — Bấm để nhảy tới đầu ghi`)}"></span>`;
         }).join('');
     }
 
@@ -958,22 +970,32 @@ function renderWallboardTelemetryHud(stats, breakdownItems, storageMeta) {
     const camRatioEl = document.getElementById('wbHudCamOnlineRatio');
     const camPod = document.getElementById('wbHudPodCam');
     const camIcon = document.getElementById('wbHudCamIcon');
+    const camIconWrap = document.getElementById('wbHudCamIconWrap');
     const camBarFill = document.getElementById('wbHudCamBarFill');
+    const camFootNote = document.getElementById('wbHudCamFootNote');
 
     if (camRingPctEl) camRingPctEl.textContent = totalCh > 0 ? `${Math.round(camPct)}%` : '--%';
     if (camOffValEl) {
         camOffValEl.textContent = `${offCam} Kênh`;
         camOffValEl.className = `wb-hud-value ${offCam > 0 ? 'ink-error' : (warnCam > 0 ? 'ink-warning' : 'ink-online')}`;
     }
-    if (camRatioEl) camRatioEl.textContent = `${onCam} / ${totalCh}`;
+    if (camRatioEl) camRatioEl.textContent = `${onCam}/${totalCh}`;
     if (camIcon) {
         camIcon.className = offCam > 0
-            ? 'ph ph-video-camera-slash text-sm ink-error'
-            : 'ph ph-video-camera text-sm ink-online';
+            ? 'ph ph-video-camera-slash text-xs'
+            : 'ph ph-video-camera text-xs';
+    }
+    if (camIconWrap) {
+        camIconWrap.className = `wb-hud-icon-pill ${offCam > 0 ? 'wb-icon-error' : (warnCam > 0 ? 'wb-icon-warning' : 'wb-icon-online')}`;
     }
     if (camBarFill) {
         camBarFill.style.width = `${totalCh > 0 ? camPct : 0}%`;
         camBarFill.style.backgroundColor = camRingColor;
+    }
+    if (camFootNote) {
+        camFootNote.textContent = offCam > 0
+            ? `Phát hiện ${offCam} kênh mất hình — Bấm thẻ để lọc ngay`
+            : (warnCam > 0 ? `${warnCam} kênh đang cảnh báo tín hiệu` : 'Tín hiệu camera toàn hệ thống ổn định');
     }
     if (camPod) {
         camPod.classList.toggle('wb-hud-alert-active', offCam > 0);
@@ -1174,6 +1196,8 @@ function renderWallboardTelemetryHud(stats, breakdownItems, storageMeta) {
     const upValEl = document.getElementById('wbHudUptimeVal');
     const upStateEl = document.getElementById('wbHudUptimeState');
     const upHeartEl = document.getElementById('wbHudHeartIcon');
+    const upIconWrap = document.getElementById('wbHudUptimeIconWrap');
+    const upBarFill = document.getElementById('wbHudUptimeBarFill');
     const upPod = document.getElementById('wbHudPodUptime');
 
     if (upValEl) {
@@ -1184,7 +1208,14 @@ function renderWallboardTelemetryHud(stats, breakdownItems, storageMeta) {
         upStateEl.textContent = uptimePct >= 95 ? 'Ổn định 24/7' : (uptimePct >= 80 ? 'Cần theo dõi' : 'Gián đoạn');
         upStateEl.className = `badge text-[10.5px] py-0 px-1.5 ${uptimePct >= 95 ? 'badge-online' : (uptimePct >= 80 ? 'badge-warning' : 'badge-offline')}`;
     }
-    if (upHeartEl) upHeartEl.className = `ph ph-shield-check text-xl ${uptimeInk}`;
+    if (upHeartEl) upHeartEl.className = `ph ph-shield-check text-2xl ${uptimeInk}`;
+    if (upIconWrap) {
+        upIconWrap.className = `wb-hud-icon-pill ${uptimePct >= 95 ? 'wb-icon-online' : (uptimePct >= 80 ? 'wb-icon-warning' : 'wb-icon-error')}`;
+    }
+    if (upBarFill) {
+        upBarFill.style.width = `${Math.max(0, Math.min(100, uptimePct))}%`;
+        upBarFill.style.backgroundColor = uptimeColor;
+    }
     if (upPod) {
         upPod.classList.remove('wb-hud-accent-online', 'wb-hud-accent-warning', 'wb-hud-accent-error');
         upPod.classList.add(uptimePct >= 95 ? 'wb-hud-accent-online' : (uptimePct >= 80 ? 'wb-hud-accent-warning' : 'wb-hud-accent-error'));

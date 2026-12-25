@@ -166,38 +166,46 @@
         </div>
     </div>
 
-    <!-- Wallboard-Only Crisp Enterprise Telemetry HUD (Calm, zero-blink, auto-shown in Fullscreen Wallboard) -->
+    <!-- Wallboard-Only Elevated Command Telemetry HUD (Distinct executive strip, zero-blink, auto-shown in Fullscreen Wallboard) -->
     <div id="wallboardTelemetryHud" class="wb-hud-strip" aria-label="Bảng chỉ số trực quan Wallboard">
-        <!-- HUD Pod 1: NVR Fleet + Solid Per-NVR Status Segments -->
+        <!-- HUD Pod 1: NVR Fleet Command Pod + Interactive Per-NVR Status Blocks -->
         <div id="wbHudPodNvr" class="wb-hud-pod wb-hud-accent-brand">
-            <div class="wb-hud-gauge">
-                <svg class="wb-hud-svg" viewBox="0 0 56 56" aria-hidden="true">
-                    <circle class="wb-hud-track" cx="28" cy="28" r="23"></circle>
-                    <circle id="wbHudNvrRing" class="wb-hud-ring" cx="28" cy="28" r="23"
-                        stroke="#38bdf8" stroke-dasharray="144.51" stroke-dashoffset="0"></circle>
+            <div class="wb-hud-gauge" title="Tỷ lệ đầu ghi NVR đang trực tuyến">
+                <svg class="wb-hud-svg" viewBox="0 0 64 64" aria-hidden="true">
+                    <circle class="wb-hud-gauge-bg" cx="32" cy="32" r="21"></circle>
+                    <circle class="wb-hud-track" cx="32" cy="32" r="26"></circle>
+                    <circle id="wbHudNvrRing" class="wb-hud-ring" cx="32" cy="32" r="26"
+                        stroke="#38bdf8" stroke-dasharray="163.36" stroke-dashoffset="0"></circle>
                 </svg>
                 <div class="wb-hud-gauge-center">
-                    <span id="wbHudNvrTotalVal" class="wb-hud-ring-num">--</span>
+                    <span id="wbHudNvrTotalVal" class="wb-hud-ring-num">--%</span>
                 </div>
             </div>
             <div class="wb-hud-body">
                 <div class="wb-hud-top">
-                    <span class="wb-hud-label"><i class="ph ph-hard-drives text-sm ink-brand"></i><span>Thiết bị đầu ghi NVR</span></span>
-                    <div class="flex items-center gap-2 text-xs font-mono font-semibold">
-                        <span class="inline-flex items-center gap-1 ink-online">
+                    <span class="wb-hud-label">
+                        <span class="wb-hud-icon-pill wb-icon-brand"><i class="ph ph-hard-drives text-xs"></i></span>
+                        <span>Đầu ghi NVR</span>
+                    </span>
+                    <div class="flex items-center gap-1.5 font-mono">
+                        <span class="wb-hud-stat-pill wb-pill-online">
                             <span class="wb-mini-dot" style="background-color: var(--status-online);"></span>
                             <span id="wbHudNvrOnline">0</span> On
                         </span>
-                        <span class="inline-flex items-center gap-1 ink-error">
+                        <span class="wb-hud-stat-pill wb-pill-error">
                             <span class="wb-mini-dot" style="background-color: var(--status-error);"></span>
                             <span id="wbHudNvrOffline">0</span> Off
                         </span>
                     </div>
                 </div>
-                <div id="wbHudNvrNodes" class="wb-hud-nodes" title="Đèn trạng thái từng đầu ghi"></div>
-                <div class="wb-hud-foot">
-                    <span id="wbHudNvrSplit" class="truncate">Đang đồng bộ nhóm đầu ghi...</span>
+                <div class="flex items-baseline justify-between gap-2">
+                    <div class="flex items-baseline gap-1.5 min-w-0">
+                        <span id="wbHudNvrHeroVal" class="wb-hud-value">--</span>
+                        <span class="wb-hud-unit">Đầu ghi</span>
+                    </div>
+                    <span id="wbHudNvrSplit" class="text-[11px] font-mono ink-secondary truncate">Đang đồng bộ...</span>
                 </div>
+                <div id="wbHudNvrNodes" class="wb-hud-nodes" title="Trạng thái từng đầu ghi — Bấm vào ô để nhảy tới thẻ đầu ghi"></div>
             </div>
         </div>
 
@@ -205,11 +213,12 @@
         <div id="wbHudPodCam" class="wb-hud-pod wb-hud-accent-online cursor-pointer"
             onclick="exitStorageFullscreenIfActive(); openCameraMonitorForNvr(null, 'offline')"
             title="Bấm để mở trang Giám Sát Camera (lọc nhanh camera mất tín hiệu)">
-            <div class="wb-hud-gauge">
-                <svg class="wb-hud-svg" viewBox="0 0 56 56" aria-hidden="true">
-                    <circle class="wb-hud-track" cx="28" cy="28" r="23"></circle>
-                    <circle id="wbHudCamRing" class="wb-hud-ring" cx="28" cy="28" r="23"
-                        stroke="#34d399" stroke-dasharray="144.51" stroke-dashoffset="0"></circle>
+            <div class="wb-hud-gauge" title="Tỷ lệ camera đang có tín hiệu trực tuyến">
+                <svg class="wb-hud-svg" viewBox="0 0 64 64" aria-hidden="true">
+                    <circle class="wb-hud-gauge-bg" cx="32" cy="32" r="21"></circle>
+                    <circle class="wb-hud-track" cx="32" cy="32" r="26"></circle>
+                    <circle id="wbHudCamRing" class="wb-hud-ring" cx="32" cy="32" r="26"
+                        stroke="#34d399" stroke-dasharray="163.36" stroke-dashoffset="0"></circle>
                 </svg>
                 <div class="wb-hud-gauge-center">
                     <span id="wbHudCamRingPct" class="wb-hud-ring-num">--%</span>
@@ -217,20 +226,26 @@
             </div>
             <div class="wb-hud-body">
                 <div class="wb-hud-top">
-                    <span class="wb-hud-label"><i id="wbHudCamIcon" class="ph ph-video-camera text-sm ink-online"></i><span>Camera mất tín hiệu</span></span>
-                    <span class="text-xs font-semibold ink-brand inline-flex items-center gap-0.5">
+                    <span class="wb-hud-label">
+                        <span id="wbHudCamIconWrap" class="wb-hud-icon-pill wb-icon-online"><i id="wbHudCamIcon" class="ph ph-video-camera text-xs"></i></span>
+                        <span>Camera mất tín hiệu</span>
+                    </span>
+                    <span class="wb-hud-action-pill">
                         <span>Kiểm tra</span>
-                        <i class="ph ph-arrow-right text-xs"></i>
+                        <i class="ph ph-arrow-right text-[11px]"></i>
                     </span>
                 </div>
                 <div class="flex items-baseline justify-between gap-2">
                     <div id="wbHudCamOfflineVal" class="wb-hud-value ink-online">0 Kênh</div>
-                    <span class="text-xs font-mono ink-secondary whitespace-nowrap">
-                        Online: <strong id="wbHudCamOnlineRatio" class="ink-primary">-- / --</strong>
+                    <span class="wb-hud-stat-pill wb-pill-neutral font-mono">
+                        Online <strong id="wbHudCamOnlineRatio" class="ink-primary ml-0.5">--/--</strong>
                     </span>
                 </div>
                 <div class="wb-hud-cap-track" aria-hidden="true">
                     <div id="wbHudCamBarFill" class="wb-hud-cap-fill" style="width: 100%; background-color: #34d399;"></div>
+                </div>
+                <div class="wb-hud-foot">
+                    <span id="wbHudCamFootNote" class="truncate">Tín hiệu camera toàn hệ thống ổn định</span>
                 </div>
             </div>
         </div>
@@ -238,10 +253,11 @@
         <!-- HUD Pod 3: Storage Infrastructure Ring & Synology/macOS Segmented Usage Bar -->
         <div id="wbHudPodHdd" class="wb-hud-pod wb-hud-accent-sky">
             <div id="wbHudHddGauge" class="wb-hud-gauge" title="Tỷ lệ dung lượng ổ cứng đã sử dụng trên toàn hệ thống">
-                <svg class="wb-hud-svg" viewBox="0 0 56 56" aria-hidden="true">
-                    <circle class="wb-hud-track" cx="28" cy="28" r="23"></circle>
-                    <circle id="wbHudHddRing" class="wb-hud-ring" cx="28" cy="28" r="23"
-                        stroke="#38bdf8" stroke-dasharray="144.51" stroke-dashoffset="144.51"></circle>
+                <svg class="wb-hud-svg" viewBox="0 0 64 64" aria-hidden="true">
+                    <circle class="wb-hud-gauge-bg" cx="32" cy="32" r="21"></circle>
+                    <circle class="wb-hud-track" cx="32" cy="32" r="26"></circle>
+                    <circle id="wbHudHddRing" class="wb-hud-ring" cx="32" cy="32" r="26"
+                        stroke="#38bdf8" stroke-dasharray="163.36" stroke-dashoffset="163.36"></circle>
                 </svg>
                 <div class="wb-hud-gauge-center">
                     <span id="wbHudHddUsedPct" class="wb-hud-ring-num">--%</span>
@@ -249,15 +265,18 @@
             </div>
             <div class="wb-hud-body">
                 <div class="wb-hud-top">
-                    <span class="wb-hud-label"><i class="ph ph-database text-sm ink-brand"></i><span>Hạ tầng lưu trữ HDD</span></span>
+                    <span class="wb-hud-label">
+                        <span class="wb-hud-icon-pill wb-icon-sky"><i class="ph ph-database text-xs"></i></span>
+                        <span>Hạ tầng lưu trữ HDD</span>
+                    </span>
                     <span id="wbHudHddBadge" class="badge badge-online text-[10.5px] py-0 px-1.5">Hoạt động tốt</span>
                 </div>
                 <div class="flex items-baseline justify-between gap-2">
                     <div class="flex items-baseline gap-1 min-w-0 truncate">
                         <span id="wbHudHddUsedVal" class="wb-hud-value wb-hud-value-compact">--</span>
-                        <span id="wbHudHddTotalVal" class="text-xs font-mono ink-muted truncate">/ --</span>
+                        <span id="wbHudHddTotalVal" class="wb-hud-unit font-mono truncate">/ --</span>
                     </div>
-                    <span id="wbHudHddFreeVal" class="text-xs font-mono font-semibold ink-brand whitespace-nowrap flex-shrink-0">Trống: --</span>
+                    <span id="wbHudHddFreeVal" class="wb-hud-stat-pill wb-pill-brand font-mono whitespace-nowrap flex-shrink-0">Trống --</span>
                 </div>
                 <div id="wbHudHddSegments" class="wb-hdd-seg-bar" role="img" aria-label="Biểu đồ phân bổ dung lượng ổ cứng theo từng đầu ghi"></div>
                 <div id="wbHudHddLegend" class="wb-hdd-legend">
@@ -268,29 +287,36 @@
 
         <!-- HUD Pod 4: System Availability & Steady Operational Status -->
         <div id="wbHudPodUptime" class="wb-hud-pod wb-hud-accent-online">
-            <div class="wb-hud-gauge">
-                <svg class="wb-hud-svg" viewBox="0 0 56 56" aria-hidden="true">
-                    <circle class="wb-hud-track" cx="28" cy="28" r="23"></circle>
-                    <circle id="wbHudUptimeRing" class="wb-hud-ring" cx="28" cy="28" r="23"
-                        stroke="#34d399" stroke-dasharray="144.51" stroke-dashoffset="0"></circle>
+            <div class="wb-hud-gauge" title="Độ sẵn sàng kết nối toàn hệ thống giám sát">
+                <svg class="wb-hud-svg" viewBox="0 0 64 64" aria-hidden="true">
+                    <circle class="wb-hud-gauge-bg" cx="32" cy="32" r="21"></circle>
+                    <circle class="wb-hud-track" cx="32" cy="32" r="26"></circle>
+                    <circle id="wbHudUptimeRing" class="wb-hud-ring" cx="32" cy="32" r="26"
+                        stroke="#34d399" stroke-dasharray="163.36" stroke-dashoffset="0"></circle>
                 </svg>
                 <div class="wb-hud-gauge-center">
-                    <i id="wbHudHeartIcon" class="ph ph-shield-check text-xl ink-online"></i>
+                    <i id="wbHudHeartIcon" class="ph ph-shield-check text-2xl ink-online"></i>
                 </div>
             </div>
             <div class="wb-hud-body">
                 <div class="wb-hud-top">
-                    <span class="wb-hud-label"><span>Độ sẵn sàng hệ thống</span></span>
+                    <span class="wb-hud-label">
+                        <span id="wbHudUptimeIconWrap" class="wb-hud-icon-pill wb-icon-online"><i class="ph ph-pulse text-xs"></i></span>
+                        <span>Độ sẵn sàng hệ thống</span>
+                    </span>
                     <span id="wbHudUptimeState" class="badge badge-online text-[10.5px] py-0 px-1.5">Ổn định 24/7</span>
                 </div>
                 <div class="flex items-baseline justify-between gap-2">
                     <div id="wbHudUptimeVal" class="wb-hud-value ink-online">--%</div>
-                    <span class="text-[11px] font-mono ink-muted whitespace-nowrap">Web RPC2 &middot; CGI</span>
+                    <span class="wb-hud-stat-pill wb-pill-neutral font-mono">Web RPC2 &middot; CGI</span>
+                </div>
+                <div class="wb-hud-cap-track" aria-hidden="true">
+                    <div id="wbHudUptimeBarFill" class="wb-hud-cap-fill" style="width: 100%; background-color: #34d399;"></div>
                 </div>
                 <div class="wb-hud-foot">
-                    <span class="inline-flex items-center gap-1.5">
+                    <span class="inline-flex items-center gap-1.5 truncate">
                         <span class="wb-mini-dot" style="background-color: var(--status-online);"></span>
-                        <span>Giám sát liên tục 24/7</span>
+                        <span class="truncate">Giám sát liên tục 24/7 · Realtime Event</span>
                     </span>
                 </div>
             </div>
