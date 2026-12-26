@@ -764,6 +764,121 @@ body.storage-wallboard-active #modalPollingSettings {
     line-height: 1.2;
 }
 
+/* Wallboard-Only Top-Left Company Brand Lockup (Logo + XUÂN CƯƠNG Title) */
+.wb-brand-lockup {
+    display: none;
+    align-items: center;
+    gap: 0.65rem;
+    min-width: 0;
+}
+
+.storage-charts-fullscreen .wb-default-title {
+    display: none !important;
+}
+
+.storage-charts-fullscreen .wb-brand-lockup {
+    display: inline-flex;
+}
+
+.wb-brand-logo-wrap {
+    width: 38px;
+    height: 38px;
+    border-radius: 9999px;
+    background-color: #ffffff;
+    padding: 2px;
+    border: 1.5px solid rgba(196, 159, 36, 0.85);
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.16);
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
+html.dark .wb-brand-logo-wrap {
+    border-color: rgba(234, 179, 8, 0.88);
+    box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.25), 0 3px 12px rgba(0, 0, 0, 0.45);
+}
+
+.wb-brand-logo-img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    border-radius: 9999px;
+    display: block;
+}
+
+.wb-brand-title {
+    display: inline-flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.36rem;
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: clamp(0.95rem, 1.15vw, 1.2rem);
+    font-weight: 800;
+    letter-spacing: 0.015em;
+    line-height: 1.15;
+    text-transform: uppercase;
+    color: var(--text-primary);
+}
+
+.wb-brand-company {
+    font-weight: 900;
+    color: #026937;
+    letter-spacing: 0.025em;
+}
+
+.wb-brand-sep {
+    color: #c49f24;
+    font-weight: 800;
+}
+
+.wb-brand-system {
+    color: var(--text-primary);
+    font-weight: 800;
+}
+
+html.dark .wb-brand-company {
+    color: #facc15;
+    text-shadow: 0 0 14px rgba(250, 204, 21, 0.28);
+}
+
+html.dark .wb-brand-sep {
+    color: rgba(250, 204, 21, 0.72);
+}
+
+html.dark .wb-brand-system {
+    color: #f8fafc;
+}
+
+html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .wb-brand-logo-wrap {
+    border-color: #D9AE55;
+    box-shadow: 0 0 0 1.5px rgba(245, 230, 189, 0.4), 0 3px 12px rgba(128, 28, 36, 0.32);
+}
+
+html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .wb-brand-company {
+    color: #B82025;
+}
+
+html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .wb-brand-sep {
+    color: #D9AE55;
+}
+
+html.dark[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .wb-brand-company {
+    color: #F5E6BD;
+    text-shadow: 0 0 14px rgba(217, 174, 85, 0.38);
+}
+
+html.dark[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .wb-brand-system {
+    color: #FFF9EF;
+}
+
+/* When Tết decorations are enabled without the top Tết banner, keep top-left logo clear of corner branch */
+html[data-ui-theme="tet_2027"][data-tet-wallboard="true"][data-tet-decor="true"][data-tet-banner="false"] .storage-charts-fullscreen #wallboardHeaderBar {
+    padding-left: 7.4rem !important;
+}
+
 .storage-charts-fullscreen .dash-zone-title {
     font-size: 1.26rem !important;
     font-weight: 800 !important;
@@ -1998,6 +2113,19 @@ html.dark .wb-hdd-seg-bar {
         letter-spacing: -0.02em;
     }
 
+    .storage-charts-fullscreen .wb-brand-lockup {
+        gap: 0.72rem;
+    }
+
+    .storage-charts-fullscreen .wb-brand-logo-wrap {
+        width: 44px;
+        height: 44px;
+    }
+
+    .storage-charts-fullscreen .wb-brand-title {
+        font-size: 1.34rem !important;
+    }
+
     .storage-charts-fullscreen .dash-zone-header {
         padding: 0.28rem 0.88rem !important;
     }
@@ -2189,6 +2317,13 @@ html.dark .wb-hdd-seg-bar {
     .storage-charts-fullscreen .wb-hud-value-compact {
         font-size: 1.35rem !important;
     }
+    .storage-charts-fullscreen .wb-brand-logo-wrap {
+        width: 38px !important;
+        height: 38px !important;
+    }
+    .storage-charts-fullscreen .wb-brand-title {
+        font-size: 1.22rem !important;
+    }
     .storage-charts-fullscreen .nvr-storage-donut-wrap {
         width: 90px !important;
         height: 90px !important;
@@ -2226,6 +2361,13 @@ html.dark .wb-hdd-seg-bar {
     }
     .storage-charts-fullscreen #wallboardHeaderBar .section-title {
         font-size: 1.9rem !important;
+    }
+    .storage-charts-fullscreen .wb-brand-logo-wrap {
+        width: 56px !important;
+        height: 56px !important;
+    }
+    .storage-charts-fullscreen .wb-brand-title {
+        font-size: 1.75rem !important;
     }
     .storage-charts-fullscreen .dash-zone-title {
         font-size: 1.78rem !important;
@@ -2818,7 +2960,11 @@ html[data-ui-theme="tet_2027"][data-tet-wallboard="true"][data-tet-banner="true"
 /* Precision 1080p TV Zero-Scroll Vertical Compensator when Top Wallboard Tết Banner is active */
 @media (min-width: 1500px) {
     html[data-ui-theme="tet_2027"][data-tet-wallboard="true"][data-tet-banner="true"] .storage-charts-fullscreen #wallboardHeaderBar {
-        padding: 0.2rem 0.95rem !important;
+        padding: 0.16rem 0.95rem !important;
+    }
+    html[data-ui-theme="tet_2027"][data-tet-wallboard="true"][data-tet-banner="true"] .storage-charts-fullscreen .wb-brand-logo-wrap {
+        width: 40px !important;
+        height: 40px !important;
     }
     html[data-ui-theme="tet_2027"][data-tet-wallboard="true"][data-tet-banner="true"] .storage-charts-fullscreen .wb-hud-strip {
         padding: 0.24rem 0.95rem 0.26rem !important;
@@ -3214,10 +3360,12 @@ html[data-ui-theme="tet_2027"][data-tet-wallboard="false"] body.storage-wallboar
     animation: tetCoinGleam 3.6s ease-in-out infinite;
 }
 
-/* Compact corner scaling on 55-inch TV Wallboard so zero card or banner text is touched */
+/* Compact corner scaling on 55-inch TV Wallboard so zero card, logo, or banner text is touched */
 body.storage-wallboard-active .tet-corner-branch-left {
-    width: 146px;
-    height: 102px;
+    width: 118px;
+    height: 66px;
+    top: -5px;
+    left: -6px;
     opacity: 0.86;
 }
 

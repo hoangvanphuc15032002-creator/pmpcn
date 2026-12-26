@@ -6,7 +6,8 @@
 <section class="page-header">
     <div>
         <h1 class="page-title">Tổng Quan Hệ Thống Giám Sát</h1>
-        <p class="page-subtitle">Theo dõi trạng thái đầu ghi NVR, dung lượng lưu trữ theo ca trực và tín hiệu camera theo thời gian thực.</p>
+        <p class="page-subtitle">Theo dõi trạng thái đầu ghi NVR, dung lượng lưu trữ theo ca trực và tín hiệu camera
+            theo thời gian thực.</p>
     </div>
     <div class="flex flex-wrap items-center gap-2.5">
         <button type="button" onclick="refreshDashboardCameras()" class="btn btn-secondary">
@@ -17,11 +18,13 @@
             <i class="ph ph-arrows-clockwise text-base"></i>
             <span>Làm Mới Đầu Ghi</span>
         </button>
-        <button type="button" onclick="openReportExportModal('both')" class="btn btn-secondary" title="Xuất báo cáo Excel theo tháng hoặc từ ngày đến ngày (tách riêng Ổ ghi & Sự cố Camera)">
+        <button type="button" onclick="openReportExportModal('both')" class="btn btn-secondary"
+            title="Xuất báo cáo Excel theo tháng hoặc từ ngày đến ngày (tách riêng Ổ ghi & Sự cố Camera)">
             <i class="ph ph-file-xls text-base ink-online"></i>
             <span>Xuất Báo Cáo</span>
         </button>
-        <button type="button" onclick="toggleStorageChartsFullscreen()" class="btn btn-primary" title="Phóng to toàn màn hình Đầu ghi + Camera trên 1 màn hình">
+        <button type="button" onclick="toggleStorageChartsFullscreen()" class="btn btn-primary"
+            title="Phóng to toàn màn hình Đầu ghi + Camera trên 1 màn hình">
             <i class="ph ph-corners-out text-base"></i>
             <span>Mở Wallboard</span>
         </button>
@@ -54,8 +57,7 @@
 
     <!-- KPI 2: Live Offline Cameras (Actionable Drilldown) -->
     <div class="telemetry-cell flex flex-col justify-between gap-2.5 cursor-pointer"
-        style="border-top: 3px solid var(--status-error);"
-        onclick="openCameraMonitorForNvr(null, 'offline')"
+        style="border-top: 3px solid var(--status-error);" onclick="openCameraMonitorForNvr(null, 'offline')"
         title="Bấm để mở Giám Sát Camera (lọc nhanh camera mất tín hiệu)">
         <div class="flex items-center justify-between">
             <span class="kpi-label">Camera mất tín hiệu</span>
@@ -82,7 +84,8 @@
         <div id="kpiStorageCapacity" class="kpi-value">--</div>
         <div class="space-y-1.5">
             <div class="w-full rounded-full h-2 overflow-hidden" style="background-color: var(--bg-subtle);">
-                <div id="kpiStorageBar" class="h-2 rounded-full transition-all duration-500" style="width: 0%; background-color: var(--brand-primary);"></div>
+                <div id="kpiStorageBar" class="h-2 rounded-full transition-all duration-500"
+                    style="width: 0%; background-color: var(--brand-primary);"></div>
             </div>
             <div class="flex items-center justify-between gap-2 text-[13px]">
                 <span id="kpiStorageBadge" class="badge badge-online">Hoạt động tốt</span>
@@ -110,12 +113,18 @@
     <!-- Wallboard-Only Top Festive Tết 2027 Banner (Auto-shown in Fullscreen Wallboard when Tết 2027 + Banner + Wallboard enabled) -->
     <div id="wallboardTetBanner" class="wb-tet-banner" role="status" aria-live="polite">
         <svg class="tet-banner-pattern" viewBox="0 0 1200 72" preserveAspectRatio="none" fill="none" aria-hidden="true">
-            <path d="M0 62Q30 50 60 62T120 62T180 62T240 62T300 62T360 62T420 62T480 62T540 62T600 62T660 62T720 62T780 62T840 62T900 62T960 62T1020 62T1080 62T1140 62T1200 62" stroke="#D9AE55" stroke-width="1.2"/>
-            <path d="M0 68Q30 56 60 68T120 68T180 68T240 68T300 68T360 68T420 68T480 68T540 68T600 68T660 68T720 68T780 68T840 68T900 68T960 68T1020 68T1080 68T1140 68T1200 68" stroke="#F5E6BD" stroke-width="0.8"/>
-            <path d="M210 22C222 12 242 12 252 21C262 16 278 19 280 28C288 30 288 40 278 40H206C195 40 197 25 210 22Z" stroke="#F5E6BD" stroke-width="1.3"/>
-            <path d="M660 20C672 10 694 10 704 20C716 15 732 18 734 27C744 29 744 39 732 39H656C644 39 646 23 660 20Z" stroke="#D9AE55" stroke-width="1.3"/>
-            <circle cx="865" cy="36" r="19" stroke="#D9AE55" stroke-width="1.2"/>
-            <rect x="858.5" y="29.5" width="13" height="13" stroke="#D9AE55" stroke-width="1.1"/>
+            <path
+                d="M0 62Q30 50 60 62T120 62T180 62T240 62T300 62T360 62T420 62T480 62T540 62T600 62T660 62T720 62T780 62T840 62T900 62T960 62T1020 62T1080 62T1140 62T1200 62"
+                stroke="#D9AE55" stroke-width="1.2" />
+            <path
+                d="M0 68Q30 56 60 68T120 68T180 68T240 68T300 68T360 68T420 68T480 68T540 68T600 68T660 68T720 68T780 68T840 68T900 68T960 68T1020 68T1080 68T1140 68T1200 68"
+                stroke="#F5E6BD" stroke-width="0.8" />
+            <path d="M210 22C222 12 242 12 252 21C262 16 278 19 280 28C288 30 288 40 278 40H206C195 40 197 25 210 22Z"
+                stroke="#F5E6BD" stroke-width="1.3" />
+            <path d="M660 20C672 10 694 10 704 20C716 15 732 18 734 27C744 29 744 39 732 39H656C644 39 646 23 660 20Z"
+                stroke="#D9AE55" stroke-width="1.3" />
+            <circle cx="865" cy="36" r="19" stroke="#D9AE55" stroke-width="1.2" />
+            <rect x="858.5" y="29.5" width="13" height="13" stroke="#D9AE55" stroke-width="1.1" />
         </svg>
         <span class="tet-firework-burst fw-1" aria-hidden="true"></span>
         <span class="tet-firework-burst fw-2" aria-hidden="true"></span>
@@ -123,21 +132,24 @@
         <div class="flex items-center gap-3 min-w-0 relative z-10">
             <div class="wb-tet-banner-lantern" aria-hidden="true">
                 <svg viewBox="0 0 40 48" fill="none" class="w-full h-full">
-                    <line x1="20" y1="0" x2="20" y2="7" stroke="#D9AE55" stroke-width="1.8"/>
-                    <rect x="13" y="7" width="14" height="3.5" rx="1.2" fill="#D9AE55"/>
-                    <ellipse cx="20" cy="22" rx="13" ry="12.5" fill="#B82025" stroke="#F5E6BD" stroke-width="1.4"/>
-                    <ellipse cx="20" cy="22" rx="6.5" ry="12" fill="none" stroke="#D9AE55" stroke-width="1" opacity="0.85"/>
-                    <circle cx="20" cy="22" r="5" fill="#F5E6BD"/>
-                    <text x="20" y="24.5" text-anchor="middle" font-size="6.2" font-weight="800" fill="#801C24" font-family="serif">TẾT</text>
-                    <rect x="14" y="34" width="12" height="3" rx="1" fill="#D9AE55"/>
-                    <line x1="20" y1="37" x2="20" y2="46" stroke="#F5E6BD" stroke-width="2" stroke-linecap="round"/>
+                    <line x1="20" y1="0" x2="20" y2="7" stroke="#D9AE55" stroke-width="1.8" />
+                    <rect x="13" y="7" width="14" height="3.5" rx="1.2" fill="#D9AE55" />
+                    <ellipse cx="20" cy="22" rx="13" ry="12.5" fill="#B82025" stroke="#F5E6BD" stroke-width="1.4" />
+                    <ellipse cx="20" cy="22" rx="6.5" ry="12" fill="none" stroke="#D9AE55" stroke-width="1"
+                        opacity="0.85" />
+                    <circle cx="20" cy="22" r="5" fill="#F5E6BD" />
+                    <text x="20" y="24.5" text-anchor="middle" font-size="6.2" font-weight="800" fill="#801C24"
+                        font-family="serif">TẾT</text>
+                    <rect x="14" y="34" width="12" height="3" rx="1" fill="#D9AE55" />
+                    <line x1="20" y1="37" x2="20" y2="46" stroke="#F5E6BD" stroke-width="2" stroke-linecap="round" />
                 </svg>
             </div>
             <div class="min-w-0">
                 <div class="flex items-center gap-2 flex-wrap leading-none">
                     <span class="tet-banner-kicker">Xuân Đinh Mùi 2027</span>
                 </div>
-                <span id="wallboardTetGreetingText" class="tet-banner-headline block font-display font-bold truncate mt-0.5">
+                <span id="wallboardTetGreetingText"
+                    class="tet-banner-headline block font-display font-bold truncate mt-0.5">
                     Chúc Mừng Năm Mới – An Khang Thịnh Vượng · Xuân Đinh Mùi 2027
                 </span>
             </div>
@@ -151,7 +163,18 @@
     <div id="wallboardHeaderBar" class="surface-header flex flex-wrap items-center justify-between gap-3">
         <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-2.5">
-                <h2 class="section-title">Đầu Ghi &amp; Tình Trạng Camera Trực Tiếp</h2>
+                <!-- Wallboard-Only Company Brand Lockup (Top-Left in Fullscreen Wallboard) -->
+                <div id="wallboardBrandLockup" class="wb-brand-lockup">
+                    <div class="wb-brand-logo-wrap" aria-hidden="true">
+                        <img src="/static/img/logo-xuancuong.png" alt="Logo Xuân Cương" class="wb-brand-logo-img" />
+                    </div>
+                    <h2 class="wb-brand-title">
+                        <span class="wb-brand-company">XUÂN CƯƠNG</span>
+                        <span class="wb-brand-sep" aria-hidden="true">-</span>
+                        <span class="wb-brand-system">GIÁM SÁT CAMERA & DUNG LƯỢNG GHI HÌNH</span>
+                    </h2>
+                </div>
+                <h2 class="section-title wb-default-title">Đầu Ghi &amp; Tình Trạng Camera Trực Tiếp</h2>
                 <span id="wallboardTetPill" class="wb-tet-pill">✦ Xuân Đinh Mùi 2027</span>
                 <span class="badge badge-neutral font-mono" id="storageBreakdownCount">0 Đầu ghi</span>
                 <button type="button" id="wallboardCamSummaryPill"
@@ -162,51 +185,66 @@
                     <span id="wallboardCamSummaryText">--/-- Camera Online</span>
                 </button>
             </div>
-            <p class="wallboard-subtitle section-subtitle">Dung lượng ổ cứng, tốc độ ghi (GB/giờ), thời gian lưu còn lại và ma trận 32 kênh trên từng đầu ghi. Bấm vào ô xanh để xem ảnh trực tiếp.</p>
+            <p class="wallboard-subtitle section-subtitle">Dung lượng ổ cứng, tốc độ ghi (GB/giờ), thời gian lưu còn lại
+                và ma trận 32 kênh trên từng đầu ghi. Bấm vào ô xanh để xem ảnh trực tiếp.</p>
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-            <div class="wallboard-hide-in-fs hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-md surface-subtle text-[13px] font-mono">
+            <div
+                class="wallboard-hide-in-fs hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-md surface-subtle text-[13px] font-mono">
                 <i class="ph ph-database ink-brand text-sm"></i>
                 <span class="ink-secondary font-sans">Trống/Tổng:</span>
                 <strong id="storageBreakdownTotalSys" class="ink-primary font-semibold">--</strong>
             </div>
             <!-- Wallboard-Only Live Throughput Pill (Inline beside Clock — Zero Extra Height) -->
-            <div id="wallboardLiveThroughputPill" class="hidden wb-live-pill" title="Tổng băng thông ghi hình tức thời toàn hệ thống">
+            <div id="wallboardLiveThroughputPill" class="hidden wb-live-pill"
+                title="Tổng băng thông ghi hình tức thời toàn hệ thống">
                 <i class="ph ph-activity text-sm ink-brand"></i>
                 <span id="wallboardLiveThroughputVal">-- MB/s</span>
             </div>
-            <div id="wallboardClockBadge" class="hidden items-center gap-2 px-3 py-1.5 rounded-md surface-subtle text-[13px] font-mono ink-primary">
+            <div id="wallboardClockBadge"
+                class="hidden items-center gap-2 px-3 py-1.5 rounded-md surface-subtle text-[13px] font-mono ink-primary">
                 <span class="status-dot online"></span>
                 <span id="wallboardClock">--:--:--</span>
             </div>
-            <div id="wallboardThemeSwitcher" class="hidden segmented-control" role="group" aria-label="Chế độ giao diện Wallboard">
-                <button id="btnWallboardThemeLight" type="button" onclick="applyTheme('light', true)" class="segmented-btn active" title="Wallboard Sáng">
+            <div id="wallboardThemeSwitcher" class="hidden segmented-control" role="group"
+                aria-label="Chế độ giao diện Wallboard">
+                <button id="btnWallboardThemeLight" type="button" onclick="applyTheme('light', true)"
+                    class="segmented-btn active" title="Wallboard Sáng">
                     <i class="ph ph-sun text-sm"></i>
                     <span>Sáng</span>
                 </button>
-                <button id="btnWallboardThemeDark" type="button" onclick="applyTheme('dark', true)" class="segmented-btn" title="Wallboard Tối">
+                <button id="btnWallboardThemeDark" type="button" onclick="applyTheme('dark', true)"
+                    class="segmented-btn" title="Wallboard Tối">
                     <i class="ph ph-moon text-sm"></i>
                     <span>Tối</span>
                 </button>
             </div>
-            <button type="button" id="btnDashPollingConfig" onclick="openPollingSettingsModal()" class="btn btn-secondary btn-sm" title="Tùy chỉnh thời gian tự động quét Camera, Ổ cứng NVR và Làm mới màn hình">
+            <button type="button" id="btnDashPollingConfig" onclick="openPollingSettingsModal()"
+                class="btn btn-secondary btn-sm"
+                title="Tùy chỉnh thời gian tự động quét Camera, Ổ cứng NVR và Làm mới màn hình">
                 <i class="ph ph-timer text-base ink-brand"></i>
                 <span id="dashPollingSummaryLabel">Chu kỳ: 60s / 5p</span>
             </button>
-            <button type="button" id="btnDashScanCameras" onclick="refreshDashboardCameras(this)" class="btn btn-secondary btn-sm" title="Quét nhanh tình trạng Online/Offline camera trên toàn bộ đầu ghi">
+            <button type="button" id="btnDashScanCameras" onclick="refreshDashboardCameras(this)"
+                class="btn btn-secondary btn-sm"
+                title="Quét nhanh tình trạng Online/Offline camera trên toàn bộ đầu ghi">
                 <i id="iconDashScanCameras" class="ph ph-video-camera text-base ink-online"></i>
                 <span id="labelDashScanCameras">Quét Camera</span>
             </button>
-            <button type="button" id="btnDashRefreshAllNvrs" onclick="refreshAllNvrsStorage(this)" class="btn btn-secondary btn-sm" title="Cập nhật dung lượng ổ cứng mới nhất từ toàn bộ đầu ghi">
+            <button type="button" id="btnDashRefreshAllNvrs" onclick="refreshAllNvrsStorage(this)"
+                class="btn btn-secondary btn-sm" title="Cập nhật dung lượng ổ cứng mới nhất từ toàn bộ đầu ghi">
                 <i class="ph ph-arrows-clockwise text-base"></i>
                 <span>Làm Mới Đầu Ghi</span>
             </button>
-            <button type="button" id="btnToggleStorageFullscreen" onclick="toggleStorageChartsFullscreen()" class="btn btn-primary btn-sm" title="Mở chế độ Wallboard toàn màn hình (Đầu ghi + Camera trên 1 màn hình)">
+            <button type="button" id="btnToggleStorageFullscreen" onclick="toggleStorageChartsFullscreen()"
+                class="btn btn-primary btn-sm"
+                title="Mở chế độ Wallboard toàn màn hình (Đầu ghi + Camera trên 1 màn hình)">
                 <i id="iconStorageFullscreen" class="ph ph-corners-out text-base"></i>
                 <span id="labelStorageFullscreen">Wallboard</span>
             </button>
-            <button id="btnDashStorageDetailNvrs" onclick="exitStorageFullscreenIfActive(); switchTab('nvrs')" class="btn btn-ghost btn-sm" title="Xem bảng chi tiết ổ cứng và phân vùng">
+            <button id="btnDashStorageDetailNvrs" onclick="exitStorageFullscreenIfActive(); switchTab('nvrs')"
+                class="btn btn-ghost btn-sm" title="Xem bảng chi tiết ổ cứng và phân vùng">
                 <span>Thiết bị</span>
                 <i class="ph ph-arrow-right text-sm"></i>
             </button>
@@ -221,8 +259,8 @@
                 <svg class="wb-hud-svg" viewBox="0 0 64 64" aria-hidden="true">
                     <circle class="wb-hud-gauge-bg" cx="32" cy="32" r="21"></circle>
                     <circle class="wb-hud-track" cx="32" cy="32" r="26"></circle>
-                    <circle id="wbHudNvrRing" class="wb-hud-ring" cx="32" cy="32" r="26"
-                        stroke="#38bdf8" stroke-dasharray="163.36" stroke-dashoffset="0"></circle>
+                    <circle id="wbHudNvrRing" class="wb-hud-ring" cx="32" cy="32" r="26" stroke="#38bdf8"
+                        stroke-dasharray="163.36" stroke-dashoffset="0"></circle>
                 </svg>
                 <div class="wb-hud-gauge-center">
                     <span id="wbHudNvrTotalVal" class="wb-hud-ring-num">--%</span>
@@ -252,7 +290,8 @@
                     </div>
                     <span id="wbHudNvrSplit" class="text-[11px] font-mono ink-secondary truncate">Đang đồng bộ...</span>
                 </div>
-                <div id="wbHudNvrNodes" class="wb-hud-nodes" title="Trạng thái từng đầu ghi — Bấm vào ô để nhảy tới thẻ đầu ghi"></div>
+                <div id="wbHudNvrNodes" class="wb-hud-nodes"
+                    title="Trạng thái từng đầu ghi — Bấm vào ô để nhảy tới thẻ đầu ghi"></div>
             </div>
         </div>
 
@@ -264,8 +303,8 @@
                 <svg class="wb-hud-svg" viewBox="0 0 64 64" aria-hidden="true">
                     <circle class="wb-hud-gauge-bg" cx="32" cy="32" r="21"></circle>
                     <circle class="wb-hud-track" cx="32" cy="32" r="26"></circle>
-                    <circle id="wbHudCamRing" class="wb-hud-ring" cx="32" cy="32" r="26"
-                        stroke="#34d399" stroke-dasharray="163.36" stroke-dashoffset="0"></circle>
+                    <circle id="wbHudCamRing" class="wb-hud-ring" cx="32" cy="32" r="26" stroke="#34d399"
+                        stroke-dasharray="163.36" stroke-dashoffset="0"></circle>
                 </svg>
                 <div class="wb-hud-gauge-center">
                     <span id="wbHudCamRingPct" class="wb-hud-ring-num">--%</span>
@@ -274,7 +313,8 @@
             <div class="wb-hud-body">
                 <div class="wb-hud-top">
                     <span class="wb-hud-label">
-                        <span id="wbHudCamIconWrap" class="wb-hud-icon-pill wb-icon-online"><i id="wbHudCamIcon" class="ph ph-video-camera text-xs"></i></span>
+                        <span id="wbHudCamIconWrap" class="wb-hud-icon-pill wb-icon-online"><i id="wbHudCamIcon"
+                                class="ph ph-video-camera text-xs"></i></span>
                         <span>Camera mất tín hiệu</span>
                     </span>
                     <span class="wb-hud-action-pill">
@@ -289,7 +329,8 @@
                     </span>
                 </div>
                 <div class="wb-hud-cap-track" aria-hidden="true">
-                    <div id="wbHudCamBarFill" class="wb-hud-cap-fill" style="width: 100%; background-color: #34d399;"></div>
+                    <div id="wbHudCamBarFill" class="wb-hud-cap-fill" style="width: 100%; background-color: #34d399;">
+                    </div>
                 </div>
                 <div class="wb-hud-foot">
                     <span id="wbHudCamFootNote" class="truncate">Tín hiệu camera toàn hệ thống ổn định</span>
@@ -303,8 +344,8 @@
                 <svg class="wb-hud-svg" viewBox="0 0 64 64" aria-hidden="true">
                     <circle class="wb-hud-gauge-bg" cx="32" cy="32" r="21"></circle>
                     <circle class="wb-hud-track" cx="32" cy="32" r="26"></circle>
-                    <circle id="wbHudHddRing" class="wb-hud-ring" cx="32" cy="32" r="26"
-                        stroke="#38bdf8" stroke-dasharray="163.36" stroke-dashoffset="163.36"></circle>
+                    <circle id="wbHudHddRing" class="wb-hud-ring" cx="32" cy="32" r="26" stroke="#38bdf8"
+                        stroke-dasharray="163.36" stroke-dashoffset="163.36"></circle>
                 </svg>
                 <div class="wb-hud-gauge-center">
                     <span id="wbHudHddUsedPct" class="wb-hud-ring-num">--%</span>
@@ -323,9 +364,11 @@
                         <span id="wbHudHddUsedVal" class="wb-hud-value wb-hud-value-compact">--</span>
                         <span id="wbHudHddTotalVal" class="wb-hud-unit font-mono truncate">/ --</span>
                     </div>
-                    <span id="wbHudHddFreeVal" class="wb-hud-stat-pill wb-pill-brand font-mono whitespace-nowrap flex-shrink-0">Trống --</span>
+                    <span id="wbHudHddFreeVal"
+                        class="wb-hud-stat-pill wb-pill-brand font-mono whitespace-nowrap flex-shrink-0">Trống --</span>
                 </div>
-                <div id="wbHudHddSegments" class="wb-hdd-seg-bar" role="img" aria-label="Biểu đồ phân bổ dung lượng ổ cứng theo từng đầu ghi"></div>
+                <div id="wbHudHddSegments" class="wb-hdd-seg-bar" role="img"
+                    aria-label="Biểu đồ phân bổ dung lượng ổ cứng theo từng đầu ghi"></div>
                 <div id="wbHudHddLegend" class="wb-hdd-legend">
                     <span class="ink-muted">Đang tính phân bổ dung lượng...</span>
                 </div>
@@ -338,8 +381,8 @@
                 <svg class="wb-hud-svg" viewBox="0 0 64 64" aria-hidden="true">
                     <circle class="wb-hud-gauge-bg" cx="32" cy="32" r="21"></circle>
                     <circle class="wb-hud-track" cx="32" cy="32" r="26"></circle>
-                    <circle id="wbHudUptimeRing" class="wb-hud-ring" cx="32" cy="32" r="26"
-                        stroke="#34d399" stroke-dasharray="163.36" stroke-dashoffset="0"></circle>
+                    <circle id="wbHudUptimeRing" class="wb-hud-ring" cx="32" cy="32" r="26" stroke="#34d399"
+                        stroke-dasharray="163.36" stroke-dashoffset="0"></circle>
                 </svg>
                 <div class="wb-hud-gauge-center">
                     <i id="wbHudHeartIcon" class="ph ph-shield-check text-2xl ink-online"></i>
@@ -348,7 +391,8 @@
             <div class="wb-hud-body">
                 <div class="wb-hud-top">
                     <span class="wb-hud-label">
-                        <span id="wbHudUptimeIconWrap" class="wb-hud-icon-pill wb-icon-online"><i class="ph ph-pulse text-xs"></i></span>
+                        <span id="wbHudUptimeIconWrap" class="wb-hud-icon-pill wb-icon-online"><i
+                                class="ph ph-pulse text-xs"></i></span>
                         <span>Độ sẵn sàng hệ thống</span>
                     </span>
                     <span id="wbHudUptimeState" class="badge badge-online text-[10.5px] py-0 px-1.5">Ổn định 24/7</span>
@@ -358,7 +402,8 @@
                     <span class="wb-hud-stat-pill wb-pill-neutral font-mono">Web RPC2 &middot; CGI</span>
                 </div>
                 <div class="wb-hud-cap-track" aria-hidden="true">
-                    <div id="wbHudUptimeBarFill" class="wb-hud-cap-fill" style="width: 100%; background-color: #34d399;"></div>
+                    <div id="wbHudUptimeBarFill" class="wb-hud-cap-fill"
+                        style="width: 100%; background-color: #34d399;"></div>
                 </div>
                 <div class="wb-hud-foot">
                     <span class="inline-flex items-center gap-1.5 truncate">
@@ -374,31 +419,38 @@
     <div id="dashFleetFilterBar" class="px-5 py-2.5 border-b flex flex-wrap items-center justify-between gap-2.5"
         style="background-color: var(--bg-subtle); border-color: var(--border-default);">
         <div class="segmented-control flex-wrap" role="tablist" aria-label="Lọc nhóm đầu ghi">
-            <button type="button" id="dashFilterBtnAll" onclick="setDashboardFleetFilter('all')" class="segmented-btn active">
+            <button type="button" id="dashFilterBtnAll" onclick="setDashboardFleetFilter('all')"
+                class="segmented-btn active">
                 <span>Tất cả</span>
-                <span id="dashFilterCountAll" class="font-mono text-xs px-1.5 py-0.2 rounded" style="background-color: var(--bg-subtle);">0</span>
+                <span id="dashFilterCountAll" class="font-mono text-xs px-1.5 py-0.2 rounded"
+                    style="background-color: var(--bg-subtle);">0</span>
             </button>
-            <button type="button" id="dashFilterBtnStorage" onclick="setDashboardFleetFilter('storage')" class="segmented-btn">
+            <button type="button" id="dashFilterBtnStorage" onclick="setDashboardFleetFilter('storage')"
+                class="segmented-btn">
                 <i class="ph ph-hard-drives text-sm"></i>
                 <span>Ổ cứng &amp; Camera</span>
-                <span id="dashFilterCountStorage" class="font-mono text-xs px-1.5 py-0.2 rounded" style="background-color: var(--bg-subtle);">0</span>
+                <span id="dashFilterCountStorage" class="font-mono text-xs px-1.5 py-0.2 rounded"
+                    style="background-color: var(--bg-subtle);">0</span>
             </button>
-            <button type="button" id="dashFilterBtnCamOnly" onclick="setDashboardFleetFilter('camera_only')" class="segmented-btn">
+            <button type="button" id="dashFilterBtnCamOnly" onclick="setDashboardFleetFilter('camera_only')"
+                class="segmented-btn">
                 <i class="ph ph-video-camera text-sm"></i>
                 <span>Chỉ Camera</span>
-                <span id="dashFilterCountCamOnly" class="font-mono text-xs px-1.5 py-0.2 rounded" style="background-color: var(--bg-subtle);">0</span>
+                <span id="dashFilterCountCamOnly" class="font-mono text-xs px-1.5 py-0.2 rounded"
+                    style="background-color: var(--bg-subtle);">0</span>
             </button>
-            <button type="button" id="dashFilterBtnFault" onclick="setDashboardFleetFilter('fault')" class="segmented-btn">
+            <button type="button" id="dashFilterBtnFault" onclick="setDashboardFleetFilter('fault')"
+                class="segmented-btn">
                 <i class="ph ph-warning-circle text-sm"></i>
                 <span>Sự cố</span>
-                <span id="dashFilterCountFault" class="font-mono text-xs px-1.5 py-0.2 rounded" style="background-color: var(--bg-subtle);">0</span>
+                <span id="dashFilterCountFault" class="font-mono text-xs px-1.5 py-0.2 rounded"
+                    style="background-color: var(--bg-subtle);">0</span>
             </button>
         </div>
 
         <div class="relative w-full sm:w-64">
             <input type="text" id="dashFleetSearchInput" oninput="onDashboardFleetSearch(this.value)"
-                placeholder="Tìm tên đầu ghi, IP, vị trí..."
-                class="form-input input-sm pl-8 pr-7">
+                placeholder="Tìm tên đầu ghi, IP, vị trí..." class="form-input input-sm pl-8 pr-7">
             <i class="ph ph-magnifying-glass absolute left-2.5 top-2.5 ink-muted text-sm"></i>
             <button type="button" id="btnClearDashFleetSearch" onclick="clearDashboardFleetSearch()"
                 class="hidden absolute right-2 top-2 ink-muted hover:ink-primary p-0.5" title="Xóa tìm kiếm">
@@ -415,7 +467,8 @@
             <i class="ph ph-warning-circle text-base"></i>
             <span id="wallboardOfflineTickerLabel">Camera sự cố:</span>
         </div>
-        <div id="wallboardOfflineTickerItems" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar flex-1 min-w-0"></div>
+        <div id="wallboardOfflineTickerItems"
+            class="flex items-center gap-1.5 overflow-x-auto no-scrollbar flex-1 min-w-0"></div>
         <button type="button" onclick="exitStorageFullscreenIfActive(); openCameraMonitorForNvr(null, 'offline')"
             class="text-[13px] font-semibold ink-error hover:underline whitespace-nowrap flex-shrink-0">
             Mở Giám Sát &rarr;
@@ -426,7 +479,8 @@
     <div id="dashboardNvrStorageGrid" class="dash-fleet-workspace" style="background-color: var(--bg-canvas);">
         <!-- Initial loading placeholder -->
         <div id="dashZonesLoading" class="w-full py-12 text-center ink-muted text-sm">
-            <i class="ph ph-spinner-gap animate-spin ink-brand text-xl mr-2 align-middle"></i>Đang tải dữ liệu đầu ghi và camera...
+            <i class="ph ph-spinner-gap animate-spin ink-brand text-xl mr-2 align-middle"></i>Đang tải dữ liệu đầu ghi
+            và camera...
         </div>
 
         <!-- Empty search / fault state -->
@@ -439,19 +493,32 @@
                     <span class="dash-zone-accent dash-zone-accent-storage"></span>
                     <i class="ph ph-hard-drives dash-zone-icon text-base ink-brand"></i>
                     <h3 class="dash-zone-title">Đầu Ghi Kiểm Tra Ổ Cứng &amp; Camera</h3>
-                    <span id="dashZoneStorageCount" class="dash-zone-badge badge badge-info font-mono text-xs">0 đầu ghi</span>
-                    <span id="dashZoneStorageCamStat" class="dash-zone-badge badge badge-neutral font-mono text-xs">--/-- Cam</span>
-                    <span id="dashZoneStorageCapStat" class="dash-zone-cap-stat items-center gap-1 text-xs font-mono ink-secondary"></span>
+                    <span id="dashZoneStorageCount" class="dash-zone-badge badge badge-info font-mono text-xs">0 đầu
+                        ghi</span>
+                    <span id="dashZoneStorageCamStat"
+                        class="dash-zone-badge badge badge-neutral font-mono text-xs">--/-- Cam</span>
+                    <span id="dashZoneStorageCapStat"
+                        class="dash-zone-cap-stat items-center gap-1 text-xs font-mono ink-secondary"></span>
                 </div>
 
                 <!-- Inline 5-Tier HDD % Color Rule Legend (Auto-harmonized with active theme) -->
                 <div class="dash-zone-legend items-center gap-3 text-[11.5px] ink-secondary">
                     <span class="font-bold ink-muted">Trống HDD:</span>
-                    <span class="inline-flex items-center gap-1.5"><span class="dash-legend-dot rounded-full inline-block" style="background-color: var(--hdd-tier-abundant);"></span>&ge;70%</span>
-                    <span class="inline-flex items-center gap-1.5"><span class="dash-legend-dot rounded-full inline-block" style="background-color: var(--hdd-tier-healthy);"></span>40–69%</span>
-                    <span class="inline-flex items-center gap-1.5"><span class="dash-legend-dot rounded-full inline-block" style="background-color: var(--hdd-tier-watch);"></span>20–39%</span>
-                    <span class="inline-flex items-center gap-1.5"><span class="dash-legend-dot rounded-full inline-block" style="background-color: var(--hdd-tier-low);"></span>10–19%</span>
-                    <span class="inline-flex items-center gap-1.5"><span class="dash-legend-dot rounded-full inline-block" style="background-color: var(--hdd-tier-critical);"></span>&lt;10%</span>
+                    <span class="inline-flex items-center gap-1.5"><span
+                            class="dash-legend-dot rounded-full inline-block"
+                            style="background-color: var(--hdd-tier-abundant);"></span>&ge;70%</span>
+                    <span class="inline-flex items-center gap-1.5"><span
+                            class="dash-legend-dot rounded-full inline-block"
+                            style="background-color: var(--hdd-tier-healthy);"></span>40–69%</span>
+                    <span class="inline-flex items-center gap-1.5"><span
+                            class="dash-legend-dot rounded-full inline-block"
+                            style="background-color: var(--hdd-tier-watch);"></span>20–39%</span>
+                    <span class="inline-flex items-center gap-1.5"><span
+                            class="dash-legend-dot rounded-full inline-block"
+                            style="background-color: var(--hdd-tier-low);"></span>10–19%</span>
+                    <span class="inline-flex items-center gap-1.5"><span
+                            class="dash-legend-dot rounded-full inline-block"
+                            style="background-color: var(--hdd-tier-critical);"></span>&lt;10%</span>
                 </div>
             </div>
 
@@ -466,16 +533,22 @@
                     <span class="dash-zone-accent dash-zone-accent-camonly"></span>
                     <i class="ph ph-video-camera dash-zone-icon text-base ink-online"></i>
                     <h3 class="dash-zone-title">Đầu Ghi Chỉ Giám Sát Camera</h3>
-                    <span id="dashZoneCamOnlyCount" class="dash-zone-badge badge badge-online font-mono text-xs">0 đầu ghi</span>
-                    <span id="dashZoneCamOnlyCamStat" class="dash-zone-badge badge badge-neutral font-mono text-xs">--/-- Cam</span>
-                    <span class="dash-zone-note text-xs ink-muted">(Ổ cứng xoay vòng dài hạn · bỏ qua kiểm tra dung lượng)</span>
+                    <span id="dashZoneCamOnlyCount" class="dash-zone-badge badge badge-online font-mono text-xs">0 đầu
+                        ghi</span>
+                    <span id="dashZoneCamOnlyCamStat"
+                        class="dash-zone-badge badge badge-neutral font-mono text-xs">--/-- Cam</span>
+                    <span class="dash-zone-note text-xs ink-muted">(Ổ cứng xoay vòng dài hạn · bỏ qua kiểm tra dung
+                        lượng)</span>
                 </div>
 
                 <!-- Inline Camera LED Legend -->
                 <div class="dash-zone-legend items-center gap-3 text-[11.5px] ink-muted">
-                    <span class="inline-flex items-center gap-1.5"><span class="dash-legend-dot rounded-sm inline-block" style="background-color: #4ade80;"></span>Online</span>
-                    <span class="inline-flex items-center gap-1.5"><span class="dash-legend-dot rounded-sm inline-block" style="background-color: #fb7185;"></span>Mất hình</span>
-                    <span class="inline-flex items-center gap-1.5"><span class="dash-legend-dot rounded-sm inline-block" style="background-color: var(--border-medium);"></span>Trống</span>
+                    <span class="inline-flex items-center gap-1.5"><span class="dash-legend-dot rounded-sm inline-block"
+                            style="background-color: #4ade80;"></span>Online</span>
+                    <span class="inline-flex items-center gap-1.5"><span class="dash-legend-dot rounded-sm inline-block"
+                            style="background-color: #fb7185;"></span>Mất hình</span>
+                    <span class="inline-flex items-center gap-1.5"><span class="dash-legend-dot rounded-sm inline-block"
+                            style="background-color: var(--border-medium);"></span>Trống</span>
                 </div>
             </div>
 
@@ -493,9 +566,11 @@
                 <h2 class="section-title">Tốc Độ Tiêu Hao &amp; Dự Báo Ca Trực</h2>
                 <span class="badge badge-info" id="badgeHourlyShiftCurrent">Ca Sáng / Chiều</span>
             </div>
-            <p class="section-subtitle">Ước tính tốc độ ghi (GB/giờ) và khả năng đáp ứng trọn vẹn Ca Sáng (7 giờ) và Ca Chiều (17 giờ) của từng đầu ghi.</p>
+            <p class="section-subtitle">Ước tính tốc độ ghi (GB/giờ) và khả năng đáp ứng trọn vẹn Ca Sáng (7 giờ) và Ca
+                Chiều (17 giờ) của từng đầu ghi.</p>
         </div>
-        <button type="button" onclick="switchTab('shifts')" class="btn btn-secondary btn-sm" title="Mở sổ kiểm tra ca trực chi tiết theo tháng">
+        <button type="button" onclick="switchTab('shifts')" class="btn btn-secondary btn-sm"
+            title="Mở sổ kiểm tra ca trực chi tiết theo tháng">
             <i class="ph ph-clock-clockwise text-base ink-brand"></i>
             <span>Mở Sổ Ca Trực</span>
             <i class="ph ph-arrow-right text-sm"></i>
@@ -519,7 +594,8 @@
             <tbody id="dashboardHourlyBurnRatesTbody">
                 <tr>
                     <td colspan="8" class="table-state-cell">
-                        <i class="ph ph-spinner-gap animate-spin ink-brand text-lg mr-2"></i>Đang tính toán tốc độ tiêu hao dung lượng mỗi giờ...
+                        <i class="ph ph-spinner-gap animate-spin ink-brand text-lg mr-2"></i>Đang tính toán tốc độ tiêu
+                        hao dung lượng mỗi giờ...
                     </td>
                 </tr>
             </tbody>
@@ -539,22 +615,27 @@
                     <span>Đang nhận luồng trực tiếp</span>
                 </span>
             </div>
-            <p class="section-subtitle">Sự kiện mất và khôi phục tín hiệu do đầu ghi Dahua đẩy tức thời, đồng bộ cảnh báo vào nhóm Telegram.</p>
+            <p class="section-subtitle">Sự kiện mất và khôi phục tín hiệu do đầu ghi Dahua đẩy tức thời, đồng bộ cảnh
+                báo vào nhóm Telegram.</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-            <select id="dashCamLogNvrFilter" onchange="loadDashboardOfflineCameraLogs(true)" class="form-input input-sm w-44">
+            <select id="dashCamLogNvrFilter" onchange="loadDashboardOfflineCameraLogs(true)"
+                class="form-input input-sm w-44">
                 <option value="">Tất cả đầu ghi</option>
             </select>
-            <select id="dashCamLogTypeFilter" onchange="loadDashboardOfflineCameraLogs(true)" class="form-input input-sm w-56">
+            <select id="dashCamLogTypeFilter" onchange="loadDashboardOfflineCameraLogs(true)"
+                class="form-input input-sm w-56">
                 <option value="ALL" selected>Tất cả sự kiện Camera</option>
                 <option value="VIDEO_LOSS">Chỉ mất tín hiệu (VideoLoss)</option>
                 <option value="STREAM">Chỉ luồng trực tiếp (eventManager)</option>
             </select>
-            <button type="button" onclick="loadDashboardOfflineCameraLogs(false)" class="btn btn-secondary btn-sm" title="Tải lại bảng log">
+            <button type="button" onclick="loadDashboardOfflineCameraLogs(false)" class="btn btn-secondary btn-sm"
+                title="Tải lại bảng log">
                 <i class="ph ph-arrows-clockwise text-base"></i>
                 <span>Làm mới</span>
             </button>
-            <button type="button" onclick="openCameraMatrixModal()" class="btn btn-secondary btn-sm" title="Mở ma trận lọc nhanh">
+            <button type="button" onclick="openCameraMatrixModal()" class="btn btn-secondary btn-sm"
+                title="Mở ma trận lọc nhanh">
                 <i class="ph ph-grid-four text-base ink-brand"></i>
                 <span>Ma trận</span>
             </button>
@@ -577,7 +658,8 @@
             <tbody id="cameraOfflineLogsTbody">
                 <tr>
                     <td colspan="7" class="table-state-cell">
-                        <i class="ph ph-spinner-gap animate-spin ink-brand text-lg mr-2"></i>Đang tải nhật ký camera mất tín hiệu...
+                        <i class="ph ph-spinner-gap animate-spin ink-brand text-lg mr-2"></i>Đang tải nhật ký camera mất
+                        tín hiệu...
                     </td>
                 </tr>
             </tbody>
