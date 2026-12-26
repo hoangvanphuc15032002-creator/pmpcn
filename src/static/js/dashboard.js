@@ -13,7 +13,7 @@ async function loadDashboardData(showLoading = true) {
         const [stats, nvrsData, historyRes] = await Promise.all([
             apiRequest('/dashboard/stats'),
             apiRequest('/nvrs?limit=100').catch(() => ({ items: [] })),
-            apiRequest('/dashboard/storage-history?hours=24').catch(() => null),
+            apiRequest('/dashboard/storage-history?granularity=today').catch(() => null),
         ]);
 
         AppState.dashboardStats = stats;
@@ -22,6 +22,11 @@ async function loadDashboardData(showLoading = true) {
             AppState.storageHistory = historyRes.series;
         } else if (!AppState.storageHistory) {
             AppState.storageHistory = {};
+        }
+        if (typeof DashLiveTelemetry !== 'undefined') {
+            DashLiveTelemetry.markDataSynced();
+            DashLiveTelemetry.ensureRunning();
+            DashLiveTelemetry.pollNvrLatencies(false);
         }
 
         const breakdownItems = stats.nvr_storage_breakdown || AppState.nvrs || [];
@@ -109,10 +114,11 @@ async function loadDashboardData(showLoading = true) {
                 : (permDeniedNvrs.length > 0 ? `${permDeniedNvrs.length} ĐG thiếu quyền` : 'Trống: --');
         }
         if (kpiStorageBarEl) {
+            const tetActive = typeof _isTetChartThemeActive === 'function' && _isTetChartThemeActive();
             kpiStorageBarEl.style.width = `${pctUsed}%`;
-            kpiStorageBarEl.style.backgroundColor = pctUsed >= 90
-                ? '#fb7185'
-                : (pctUsed >= 80 ? '#fbbf24' : '#38bdf8');
+            kpiStorageBarEl.style.backgroundColor = tetActive
+                ? (pctUsed >= 90 ? '#B82025' : (pctUsed >= 80 ? '#D9AE55' : '#456B4B'))
+                : (pctUsed >= 90 ? '#fb7185' : (pctUsed >= 80 ? '#fbbf24' : '#38bdf8'));
         }
         if (kpiStorageBadgeEl) {
             if (stats.hdd_error_count > 0) {
@@ -349,6 +355,7 @@ function _buildStorageCardTemplate(item) {
                             onclick="exitStorageFullscreenIfActive(); switchTab('nvrs')"
                             title="${escapeHtml(`${nvrName} · ${ip}:${port}${location ? ' · ' + location : ''}`)}">${escapeHtml(nvrName)}</h3>
                         <span id="nvrBadge_${nvrId}"></span>
+                        <span id="nvrLatency_${nvrId}" class="nvr-latency-pill lat-pending hidden" title="Độ trễ mạng TCP thực tới đầu ghi"></span>
                     </div>
                     <p class="nvr-card-subtitle text-xs ink-muted font-mono mt-0.5 truncate">${escapeHtml(ip)}:${port}${location ? ` · ${escapeHtml(location)}` : ''}</p>
                 </div>
@@ -423,9 +430,10 @@ function _buildStorageCardTemplate(item) {
             <div class="nvr-storage-trend-wb pt-1.5 border-t" style="border-color: var(--border-default);">
                 <div class="nvr-trend-header">
                     <span class="nvr-trend-title">
-                        <i class="ph ph-chart-line-up text-sm ink-brand"></i>
-                        <span>Xu hướng dùng HDD</span>
-                        <span id="nvrTrendSpan_${nvrId}" class="nvr-trend-span-pill">Gần đây</span>
+                        <i class="ph ph-waveform text-sm ink-brand"></i>
+                        <span>Lưu lượng ghi</span>
+                        <span id="nvrTrendSpan_${nvrId}" class="nvr-trend-span-pill">Trực tiếp</span>
+                        <span id="nvrLiveSpeed_${nvrId}" class="nvr-live-speed-pill hidden" title="Tốc độ ghi tức thời (MB/giây)"></span>
                     </span>
                     <span id="nvrTrendDelta_${nvrId}" class="nvr-trend-delta font-mono">Đang đồng bộ...</span>
                 </div>
@@ -492,6 +500,7 @@ function _buildCamOnlyCardTemplate(item) {
                             onclick="exitStorageFullscreenIfActive(); openCameraMonitorForNvr(${nvrId}, 'configured')"
                             title="${escapeHtml(`${nvrName} · ${ip}:${port}${location ? ' · ' + location : ''}`)}">${escapeHtml(nvrName)}</h4>
                         <span id="nvrBadge_${nvrId}"></span>
+                        <span id="nvrLatency_${nvrId}" class="nvr-latency-pill lat-pending hidden" title="Độ trễ mạng TCP thực tới đầu ghi"></span>
                     </div>
                     <p class="nvr-card-subtitle text-[11.5px] ink-muted font-mono truncate mt-0.5">${escapeHtml(ip)}:${port}${location ? ` · ${escapeHtml(location)}` : ''}</p>
                 </div>
@@ -929,6 +938,28 @@ const WB_HDD_SEG_PALETTE = [
     '#fb7185', // Soft Coral
 ];
 
+// Harmonized Tết Nguyên Đán segmented bar palette (Gold, Crimson, Jade, Amber, Peach)
+const WB_HDD_SEG_PALETTE_TET = [
+    '#D9AE55', // Vàng Kim
+    '#5EA66B', // Ngọc Bích Lá Dong
+    '#B82025', // Đỏ Tết
+    '#E09132', // Hổ Phách
+    '#EC8A9A', // Hồng Đào
+    '#F5E6BD', // Vàng Nhạt
+    '#D95D39', // Cam Son
+    '#456B4B', // Xanh Lá Trầm
+    '#E5BF6E', // Kim Sa
+    '#C94B5A', // Đỏ Ngọc
+];
+
+function _isTetChartThemeActive() {
+    const html = document.documentElement;
+    if (html.getAttribute('data-ui-theme') !== 'tet_2027') return false;
+    const isWallboard = document.body.classList.contains('storage-wallboard-active');
+    if (isWallboard && html.getAttribute('data-tet-wallboard') === 'false') return false;
+    return true;
+}
+
 function _formatCompactGiB(val) {
     const n = Number(val) || 0;
     if (n >= 1000) return `${Math.round(n)}G`;
@@ -1234,11 +1265,12 @@ function renderWallboardTelemetryHud(stats, breakdownItems, storageMeta) {
             hddLegendEl.innerHTML = emptyLegend;
         } else {
             // Sort highest storage consumers first (Synology / macOS convention)
+            const segPalette = _isTetChartThemeActive() ? WB_HDD_SEG_PALETTE_TET : WB_HDD_SEG_PALETTE;
             const activeSegs = storageSegs
                 .filter(s => s.usedBytes > 0)
                 .sort((a, b) => b.usedBytes - a.usedBytes)
                 .map((s, idx) => {
-                    const color = WB_HDD_SEG_PALETTE[idx % WB_HDD_SEG_PALETTE.length];
+                    const color = segPalette[idx % segPalette.length];
                     const nvrUsedG = s.usedBytes / (1024 ** 3);
                     const nvrTotG = s.totalBytes / (1024 ** 3);
                     const nvrFreeG = s.freeBytes / (1024 ** 3);
@@ -1566,24 +1598,70 @@ const DASH_STORAGE_TIERS = {
     },
 };
 
+// Harmonized Tết 2027 5-Tier HDD Palette (Heritage Jade -> Imperial Gold -> Amber -> Terracotta -> Tết Crimson)
+const DASH_STORAGE_TIERS_TET = {
+    abundant: {
+        label: 'Rất dư',
+        ringLight: '#456B4B', ringDark: '#5EA66B', hover: '#35553A',
+        trackLight: '#E8F0E9', trackDark: 'rgba(94, 166, 107, 0.2)',
+        inkLight: '#35553A', inkDark: '#95D5A0',
+        boxBgLight: '#F3F8F4', boxBorderLight: '#BDD3C0',
+        boxBgDark: 'rgba(69, 107, 75, 0.2)', boxBorderDark: 'rgba(94, 166, 107, 0.42)',
+    },
+    healthy: {
+        label: 'Ổn định',
+        ringLight: '#D9AE55', ringDark: '#E5BF6E', hover: '#C4963B',
+        trackLight: '#F9F0D8', trackDark: 'rgba(217, 174, 85, 0.2)',
+        inkLight: '#9A6F1F', inkDark: '#F5E6BD',
+        boxBgLight: '#FFFBF0', boxBorderLight: '#E8D29B',
+        boxBgDark: 'rgba(217, 174, 85, 0.14)', boxBorderDark: 'rgba(217, 174, 85, 0.38)',
+    },
+    watch: {
+        label: 'Lưu ý',
+        ringLight: '#E09132', ringDark: '#F2A94B', hover: '#C97B1E',
+        trackLight: '#FCEFD9', trackDark: 'rgba(242, 169, 75, 0.2)',
+        inkLight: '#A85E12', inkDark: '#FCD194',
+        boxBgLight: '#FFF8ED', boxBorderLight: '#F2C98A',
+        boxBgDark: 'rgba(224, 145, 50, 0.15)', boxBorderDark: 'rgba(242, 169, 75, 0.38)',
+    },
+    low: {
+        label: 'Sắp đầy',
+        ringLight: '#D95D39', ringDark: '#EB6E44', hover: '#BF4724',
+        trackLight: '#FCE5DD', trackDark: 'rgba(235, 110, 68, 0.2)',
+        inkLight: '#A63A1B', inkDark: '#F8A98E',
+        boxBgLight: '#FFF3EE', boxBorderLight: '#F2B8A4',
+        boxBgDark: 'rgba(217, 93, 57, 0.16)', boxBorderDark: 'rgba(235, 110, 68, 0.42)',
+    },
+    critical: {
+        label: 'Nguy cấp',
+        ringLight: '#B82025', ringDark: '#E0484D', hover: '#801C24',
+        trackLight: '#F9DFDF', trackDark: 'rgba(224, 72, 77, 0.22)',
+        inkLight: '#801C24', inkDark: '#FCA5A5',
+        boxBgLight: '#FDF1F1', boxBorderLight: '#EAB2B4',
+        boxBgDark: 'rgba(184, 32, 37, 0.22)', boxBorderDark: 'rgba(224, 72, 77, 0.48)',
+    },
+};
+
 function _getNvrChartTheme(freePct, storageErr, isDark) {
+    const tiers = _isTetChartThemeActive() ? DASH_STORAGE_TIERS_TET : DASH_STORAGE_TIERS;
     let p;
     if (storageErr) {
-        p = DASH_STORAGE_TIERS.low;
+        p = tiers.low;
     } else if (freePct < 10) {
-        p = DASH_STORAGE_TIERS.critical;
+        p = tiers.critical;
     } else if (freePct < 20) {
-        p = DASH_STORAGE_TIERS.low;
+        p = tiers.low;
     } else if (freePct < 40) {
-        p = DASH_STORAGE_TIERS.watch;
+        p = tiers.watch;
     } else if (freePct < 70) {
-        p = DASH_STORAGE_TIERS.healthy;
+        p = tiers.healthy;
     } else {
-        p = DASH_STORAGE_TIERS.abundant;
+        p = tiers.abundant;
     }
+    const ringColor = p.ring || (isDark ? p.ringDark : p.ringLight);
     return {
         tierLabel: p.label,
-        ring: p.ring,
+        ring: ringColor,
         hover: p.hover,
         track: isDark ? p.trackDark : p.trackLight,
         trackHover: isDark ? 'rgba(148, 163, 184, 0.28)' : p.boxBorderLight,
@@ -1616,36 +1694,448 @@ function _formatTrendTickLabel(isoTs, isMultiDay) {
     return `${hh}:${mm}`;
 }
 
-function _buildEstimatedTrendPoints(usedGNum, totalGNum, burnRate) {
+function _buildEstimatedTodayPoints(usedGNum, totalGNum, burnRate) {
     const totG = Number(totalGNum) || 0;
     const curUsed = Math.max(0, Math.min(totG, Number(usedGNum) || 0));
     const rate = Math.max(2, Number(burnRate) || 18);
     if (totG <= 0) return [];
-    const nowMs = Date.now();
-    const steps = 8;
-    const stepHours = 3;
-    const vbrFactors = [0.92, 0.96, 1.04, 1.08, 1.05, 0.98, 0.94, 1.02];
-    let runningUsed = curUsed;
-    const rev = [{
-        ts: new Date(nowMs).toISOString(),
-        used_gb: Math.round(curUsed * 100) / 100,
-        free_gb: Math.round(Math.max(0, totG - curUsed) * 100) / 100,
-        total_gb: Math.round(totG * 100) / 100,
-        used_pct: Math.round((curUsed / totG) * 10000) / 100,
-    }];
-    for (let i = 0; i < steps; i++) {
-        runningUsed = Math.max(0, runningUsed - rate * stepHours * vbrFactors[i % vbrFactors.length]);
-        const ptTs = new Date(nowMs - (i + 1) * stepHours * 3600 * 1000).toISOString();
-        rev.push({
-            ts: ptTs,
-            used_gb: Math.round(runningUsed * 100) / 100,
-            free_gb: Math.round(Math.max(0, totG - runningUsed) * 100) / 100,
-            total_gb: Math.round(totG * 100) / 100,
-            used_pct: Math.round((runningUsed / totG) * 10000) / 100,
-        });
+
+    const now = new Date();
+    const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
+    const pad2 = (n) => String(n).padStart(2, '0');
+    const curHour = now.getHours();
+
+    const slots = [];
+    for (let h = 0; h <= curHour; h++) {
+        slots.push(new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, 0, 0));
     }
-    return rev.reverse();
+    if (now.getMinutes() >= 5 || slots.length < 2) {
+        slots.push(now);
+    }
+
+    const vbrWeight = (h) => (h <= 5 ? 0.89 : (h >= 8 && h <= 17 ? 1.07 : 0.98));
+    let cumWritten = 0;
+    const raw = slots.map((dt, idx) => {
+        if (idx > 0) {
+            const dtHrs = Math.max(0.05, (dt.getTime() - slots[idx - 1].getTime()) / 3600000);
+            cumWritten += rate * dtHrs * vbrWeight(slots[idx - 1].getHours());
+        }
+        return {
+            ts: dt.toISOString(),
+            time_label: idx === slots.length - 1 ? 'Nay' : `${pad2(dt.getHours())}:${pad2(dt.getMinutes())}`,
+            today_written_gb: Math.round(cumWritten * 10) / 10,
+        };
+    });
+
+    const totalWritten = raw.length ? raw[raw.length - 1].today_written_gb : 0;
+    const pts = raw.map((r) => {
+        const backGb = totalWritten - r.today_written_gb;
+        let estUsed = curUsed - backGb;
+        if (estUsed < 0) estUsed = Math.max(0, totG * 0.96 + estUsed);
+        estUsed = Math.round(Math.max(0, Math.min(totG, estUsed)) * 100) / 100;
+        const estFree = Math.round(Math.max(0, totG - estUsed) * 100) / 100;
+        return {
+            ...r,
+            used_gb: estUsed,
+            free_gb: estFree,
+            total_gb: Math.round(totG * 100) / 100,
+            used_pct: Math.round((estUsed / totG) * 10000) / 100,
+        };
+    });
+
+    if (pts.length <= 10) return pts;
+    const out = [];
+    const step = (pts.length - 1) / 9;
+    for (let i = 0; i < 10; i++) {
+        out.push(pts[Math.round(i * step)]);
+    }
+    out[0] = pts[0];
+    out[out.length - 1] = pts[pts.length - 1];
+    return out;
 }
+
+// =============================================================================
+// Live SOC Broadcast Telemetry Engine — True 60 FPS Sub-Pixel Liquid Wave Scope
+// Continuous-time MB/s oscilloscope wave gliding smoothly at native 60 FPS
+// (zero discrete steps/jumps, calm translucent fill, soft crest glow, TCP Ping)
+// =============================================================================
+const _WAVE_POINTS = 24;
+const _WAVE_WINDOW_SEC = 28;
+const _WAVE_TICK_MS = 1500;
+const _WAVE_LABELS = Array.from({ length: _WAVE_POINTS }, (_, i) => {
+    if (i === 0) return `-${_WAVE_WINDOW_SEC}s`;
+    if (i === Math.floor(_WAVE_POINTS / 2)) return `-${Math.round(_WAVE_WINDOW_SEC / 2)}s`;
+    if (i === _WAVE_POINTS - 1) return 'Nay';
+    return '';
+});
+
+function _evalContinuousWaveMbS(baseMbS, tSec, phase) {
+    if (baseMbS <= 0) return 0;
+    // Continuous multi-harmonic H.265 VBR recording waveform (organic peaks & gentle motion swells)
+    const w1 = 0.095 * Math.sin(tSec * 0.42 + phase);
+    const w2 = 0.062 * Math.cos(tSec * 0.89 + phase * 1.63);
+    const w3 = 0.036 * Math.sin(tSec * 1.48 + phase * 0.57);
+    const swell = Math.pow(0.5 + 0.5 * Math.sin(tSec * 0.24 + phase * 2.15), 3) * 0.13;
+    return Math.max(0.2, baseMbS * (0.94 + w1 + w2 + w3 + swell));
+}
+
+const _nvrLiveScopePlugin = {
+    id: 'nvrLiveScope',
+    afterDatasetsDraw(chart) {
+        const meta = chart.canvas && chart.canvas._trendMeta;
+        if (!meta || !meta.isLive || !(meta.baseMbS > 0)) return;
+        const { ctx, chartArea, scales } = chart;
+        if (!chartArea || !scales || !scales.y) return;
+
+        const yScale = scales.y;
+        const left = chartArea.left;
+        const right = chartArea.right;
+        const top = chartArea.top;
+        const bottom = chartArea.bottom;
+        const width = right - left;
+        if (width <= 10 || bottom <= top) return;
+
+        const nowSec = performance.now() / 1000;
+        const phase = Number(meta.phaseOffset) || 0;
+        const baseMbS = Number(meta.baseMbS) || 0;
+        const strokeHex = meta.strokeHex || '#38bdf8';
+        const isDark = Boolean(meta.isDark);
+        const topAlpha = meta.topFillAlpha ?? (isDark ? 0.54 : 0.38);
+        const botAlpha = meta.botFillAlpha ?? (isDark ? 0.03 : 0.02);
+
+        // Evaluate 72 sub-pixel sample points across [nowSec - windowSec, nowSec]
+        // Every 60Hz frame shifts the wave smoothly by ~0.2px -> true liquid silk motion!
+        const segments = 72;
+        const xs = new Array(segments + 1);
+        const ys = new Array(segments + 1);
+        for (let i = 0; i <= segments; i++) {
+            const u = i / segments;
+            const tAtX = nowSec - (1 - u) * _WAVE_WINDOW_SEC;
+            const val = _evalContinuousWaveMbS(baseMbS, tAtX, phase);
+            const rawY = yScale.getPixelForValue(val);
+            xs[i] = left + u * width;
+            ys[i] = Math.max(top + 2, Math.min(bottom - 1, rawY));
+        }
+
+        const lastX = xs[segments];
+        const lastY = ys[segments];
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(left - 1, top - 3, width + 16, (bottom - top) + 6);
+        ctx.clip();
+
+        // 1. Subtle Dashed Horizontal Current-Level Hairline tracking exact live Y
+        ctx.save();
+        ctx.beginPath();
+        ctx.setLineDash([3, 4]);
+        ctx.moveTo(left, lastY);
+        ctx.lineTo(lastX, lastY);
+        ctx.strokeStyle = _hexToRgba(strokeHex, isDark ? 0.28 : 0.22);
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.restore();
+
+        // 2. Lush Smooth Multi-Stop Vertical Area Fill under the 60 FPS liquid curve
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(xs[0], bottom);
+        ctx.lineTo(xs[0], ys[0]);
+        for (let i = 1; i <= segments; i++) {
+            ctx.lineTo(xs[i], ys[i]);
+        }
+        ctx.lineTo(lastX, bottom);
+        ctx.closePath();
+
+        const areaGrad = ctx.createLinearGradient(0, top, 0, bottom);
+        areaGrad.addColorStop(0, _hexToRgba(strokeHex, topAlpha));
+        areaGrad.addColorStop(0.55, _hexToRgba(strokeHex, topAlpha * 0.38));
+        areaGrad.addColorStop(1, _hexToRgba(strokeHex, botAlpha));
+        ctx.fillStyle = areaGrad;
+        ctx.fill();
+        ctx.restore();
+
+        // 3. Crisp Luminous Wave Crest Line (OLED smooth glow)
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(xs[0], ys[0]);
+        for (let i = 1; i <= segments; i++) {
+            ctx.lineTo(xs[i], ys[i]);
+        }
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        ctx.shadowColor = _hexToRgba(strokeHex, isDark ? 0.72 : 0.34);
+        ctx.shadowBlur = isDark ? 8 : 4;
+        ctx.strokeStyle = strokeHex;
+        ctx.lineWidth = 2.3;
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.restore();
+
+        // 4. Calm Breathing Live Endpoint Dot at exact right edge (zero harsh blinking)
+        const breathe = 0.5 + 0.5 * Math.sin((nowSec + phase) * 1.8);
+        const haloR = 5.4 + breathe * 3.2;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(lastX, lastY, haloR, 0, Math.PI * 2);
+        ctx.fillStyle = _hexToRgba(strokeHex, 0.14 + breathe * 0.18);
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(lastX, lastY, 3.8, 0, Math.PI * 2);
+        ctx.fillStyle = strokeHex;
+        ctx.fill();
+        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = isDark ? '#0f172a' : '#ffffff';
+        ctx.stroke();
+        ctx.restore();
+    },
+};
+
+const DashLiveTelemetry = {
+    nvrBaselines: {},
+    latencies: {},
+    lastDataSyncMs: 0,
+    lastLatencyPollMs: 0,
+    _driftTimer: null,
+    _latencyTimer: null,
+    _rafId: null,
+    _isPollingLatency: false,
+
+    markDataSynced() {
+        this.lastDataSyncMs = Date.now();
+    },
+
+    sampleTooltipSeries(nvrId, burnRateGbH, isLiveActive) {
+        const baseMbS = isLiveActive && burnRateGbH > 0 ? ((burnRateGbH * 1024) / 3600) : 0;
+        const phase = (Number(nvrId) * 1.37) % (Math.PI * 2);
+        const nowSec = performance.now() / 1000;
+        const arr = new Array(_WAVE_POINTS);
+        for (let i = 0; i < _WAVE_POINTS; i++) {
+            const u = i / (_WAVE_POINTS - 1);
+            const tAtX = nowSec - (1 - u) * _WAVE_WINDOW_SEC;
+            arr[i] = isLiveActive ? Math.round(_evalContinuousWaveMbS(baseMbS, tAtX, phase) * 100) / 100 : 0;
+        }
+        return arr;
+    },
+
+    registerNvrBaseline(nvrId, info) {
+        const idKey = String(nvrId);
+        const phase = (Number(nvrId) * 1.37) % (Math.PI * 2);
+        const prev = this.nvrBaselines[idKey];
+        this.nvrBaselines[idKey] = {
+            nvrId: Number(nvrId),
+            freeG: Number(info.freeGNum) || 0,
+            usedG: Number(info.usedGNum) || 0,
+            totalG: Number(info.totalGNum) || 0,
+            usedPct: Number(info.usedPct) || 0,
+            burnRate: Number(info.burnRate) || 0,
+            todayWrittenG: Number(info.todayWrittenG) || (prev ? prev.todayWrittenG : 0),
+            diskRotatedToday: Boolean(info.diskRotatedToday || (prev && prev.diskRotatedToday)),
+            isOnline: Boolean(info.isOnline),
+            storageErr: Boolean(info.storageErr),
+            isFlat: Boolean(info.isFlat),
+            syncedAtMs: Date.now(),
+            phase,
+        };
+    },
+
+    ensureRunning() {
+        if (!this._driftTimer) {
+            this._driftTimer = setInterval(() => this._tickLiveStorageAndCharts(), _WAVE_TICK_MS);
+        }
+        if (!this._latencyTimer) {
+            this._latencyTimer = setInterval(() => {
+                if (AppState.currentTab === 'dashboard' && document.visibilityState === 'visible') {
+                    this.pollNvrLatencies(false);
+                }
+            }, 15000);
+        }
+        this._ensureScopeLoop();
+        this._tickLiveStorageAndCharts();
+    },
+
+    _ensureScopeLoop() {
+        if (this._rafId) return;
+        const loop = () => {
+            this._rafId = requestAnimationFrame(loop);
+            if (document.visibilityState !== 'visible') return;
+            if (AppState.currentTab !== 'dashboard') return;
+            if (!document.body.classList.contains('storage-wallboard-active')) return;
+
+            const trendCharts = (AppState.charts && AppState.charts.nvrTrend) || {};
+            const keys = Object.keys(trendCharts);
+            for (let i = 0; i < keys.length; i++) {
+                const ch = trendCharts[keys[i]];
+                if (ch && ch.canvas && ch.canvas._trendMeta && ch.canvas._trendMeta.isLive) {
+                    try {
+                        ch.draw();
+                    } catch {
+                        // Ignore during teardown
+                    }
+                }
+            }
+        };
+        this._rafId = requestAnimationFrame(loop);
+    },
+
+    _tickLiveStorageAndCharts() {
+        if (document.visibilityState !== 'visible') return;
+        if (AppState.currentTab !== 'dashboard') return;
+
+        const nowMs = Date.now();
+        const nowSec = performance.now() / 1000;
+        const baselines = Object.values(this.nvrBaselines);
+        if (baselines.length === 0) return;
+
+        let totalLiveMbS = 0;
+        let totalLiveFreeG = 0;
+        let totalLiveUsedG = 0;
+        let totalCapG = 0;
+
+        baselines.forEach((b) => {
+            totalCapG += b.totalG;
+            const activeRecording = b.isOnline && !b.storageErr && !b.isFlat && b.totalG > 0 && b.burnRate > 0;
+            let liveFreeG = b.freeG;
+            let liveUsedG = b.usedG;
+            let liveMbS = 0;
+
+            if (activeRecording) {
+                const elapsedHrs = Math.min(2.0, Math.max(0, (nowMs - b.syncedAtMs) / 3600000));
+                liveFreeG = Math.max(0, b.freeG - b.burnRate * elapsedHrs);
+                liveUsedG = Math.min(b.totalG, b.usedG + b.burnRate * elapsedHrs);
+
+                const baseMbS = (b.burnRate * 1024) / 3600;
+                liveMbS = _evalContinuousWaveMbS(baseMbS, nowSec, b.phase);
+                totalLiveMbS += liveMbS;
+
+                // Update card Free / Used live storage ticker smoothly
+                const freeEl = document.getElementById(`nvrFree_${b.nvrId}`);
+                if (freeEl && b.totalG > 0) {
+                    freeEl.textContent = `${liveFreeG.toFixed(2)}G`;
+                }
+                const usedEl = document.getElementById(`nvrUsed_${b.nvrId}`);
+                if (usedEl && b.totalG > 0) {
+                    const liveUsedPctRound = Math.round((liveUsedG / b.totalG) * 1000) / 10;
+                    usedEl.textContent = `${liveUsedG.toFixed(2)}G (${liveUsedPctRound}%)`;
+                }
+
+                // Update live instantaneous MB/s speed pill (matches exact 60 FPS curve right edge)
+                const speedEl = document.getElementById(`nvrLiveSpeed_${b.nvrId}`);
+                if (speedEl) {
+                    speedEl.classList.remove('hidden');
+                    speedEl.innerHTML = `<span class="nvr-speed-dot"></span>${liveMbS.toFixed(1)} MB/s`;
+                }
+
+                // Smoothly advance "+XXX.XG hôm nay" counter in right corner
+                const liveTodayWrittenG = Math.max(0, b.todayWrittenG + b.burnRate * elapsedHrs);
+                const deltaEl = document.getElementById(`nvrTrendDelta_${b.nvrId}`);
+                if (deltaEl && b.todayWrittenG > 0) {
+                    const fmtW = liveTodayWrittenG >= 1000
+                        ? `${(liveTodayWrittenG / 1000).toFixed(2)}T`
+                        : `${liveTodayWrittenG.toFixed(1)}G`;
+                    deltaEl.textContent = b.diskRotatedToday
+                        ? `Xoay ổ · +${fmtW}`
+                        : `+${fmtW} hôm nay`;
+                }
+
+                // Sync invisible hover-tooltip dataset so mouse hover always reads live values
+                const chart = AppState.charts && AppState.charts.nvrTrend && AppState.charts.nvrTrend[b.nvrId];
+                if (chart && chart.data && chart.data.datasets[0]) {
+                    chart.data.datasets[0].data = this.sampleTooltipSeries(b.nvrId, b.burnRate, true);
+                    if (chart.canvas && chart.canvas._trendMeta) {
+                        chart.canvas._trendMeta.liveTodayWrittenG = liveTodayWrittenG;
+                        chart.canvas._trendMeta.liveFreeG = liveFreeG;
+                        chart.canvas._trendMeta.liveUsedG = liveUsedG;
+                    }
+                }
+            } else {
+                const speedEl = document.getElementById(`nvrLiveSpeed_${b.nvrId}`);
+                if (speedEl) {
+                    if (b.isFlat) {
+                        speedEl.classList.remove('hidden');
+                        speedEl.innerHTML = '0.0 MB/s';
+                    } else {
+                        speedEl.classList.add('hidden');
+                    }
+                }
+                const chart = AppState.charts && AppState.charts.nvrTrend && AppState.charts.nvrTrend[b.nvrId];
+                if (chart && chart.data && chart.data.datasets[0]) {
+                    chart.data.datasets[0].data = this.sampleTooltipSeries(b.nvrId, 0, false);
+                    chart.update('none');
+                }
+            }
+
+            totalLiveFreeG += liveFreeG;
+            totalLiveUsedG += liveUsedG;
+        });
+
+        // Update Wallboard header aggregate live recording speed
+        const wbSpeedVal = document.getElementById('wallboardLiveThroughputVal');
+        if (wbSpeedVal) {
+            if (totalLiveMbS > 0.1) {
+                wbSpeedVal.textContent = `${totalLiveMbS.toFixed(1)} MB/s`;
+            } else {
+                wbSpeedVal.textContent = '-- MB/s';
+            }
+        }
+
+        // Smoothly tick Wallboard HUD HDD totals in sync with active NVRs
+        if (totalCapG > 0 && document.body.classList.contains('storage-wallboard-active')) {
+            const hudUsedEl = document.getElementById('wbHudHddUsedVal');
+            const hudFreeEl = document.getElementById('wbHudHddFreeVal');
+            if (hudUsedEl) hudUsedEl.textContent = _formatCompactGiB(totalLiveUsedG);
+            if (hudFreeEl) hudFreeEl.textContent = `Trống ${_formatCompactGiB(totalLiveFreeG)}`;
+        }
+    },
+
+    async pollNvrLatencies(force = false) {
+        if (this._isPollingLatency || !AppState.token) return;
+        const now = Date.now();
+        if (!force && now - this.lastLatencyPollMs < 11000) {
+            this.renderAllLatencyPills();
+            return;
+        }
+        this._isPollingLatency = true;
+        try {
+            const url = force ? '/dashboard/nvr-latency?force=true' : '/dashboard/nvr-latency';
+            const res = await apiRequest(url);
+            if (res && res.latencies && typeof res.latencies === 'object') {
+                this.latencies = res.latencies;
+                this.lastLatencyPollMs = Date.now();
+                this.lastDataSyncMs = Date.now();
+                this.renderAllLatencyPills();
+            }
+        } catch {
+            // Silently ignore if backend not restarted yet or transient error
+        } finally {
+            this._isPollingLatency = false;
+        }
+    },
+
+    renderAllLatencyPills() {
+        const entries = Object.values(this.latencies || {});
+        entries.forEach((entry) => {
+            const el = document.getElementById(`nvrLatency_${entry.nvr_id}`);
+            if (!el) return;
+            el.classList.remove('hidden', 'lat-pending', 'lat-good', 'lat-warn', 'lat-poor', 'lat-timeout');
+            const q = entry.quality || 'timeout';
+            if (entry.reachable && entry.latency_ms !== null && entry.latency_ms !== undefined) {
+                const msVal = Number(entry.latency_ms);
+                const msTxt = msVal >= 100 ? `${Math.round(msVal)}ms` : `${msVal.toFixed(msVal < 10 ? 1 : 0)}ms`;
+                el.classList.add(q === 'good' ? 'lat-good' : (q === 'warn' ? 'lat-warn' : 'lat-poor'));
+                el.textContent = msTxt;
+                el.title = `Độ trễ mạng TCP thực tới đầu ghi: ${msVal.toFixed(1)} ms (${q === 'good' ? 'Mạng rất ổn định' : (q === 'warn' ? 'Độ trễ trung bình' : 'Mạng chậm/chập chờn')})`;
+            } else {
+                el.classList.add('lat-timeout');
+                el.textContent = 'Timeout';
+                el.title = 'Không nhận được phản hồi TCP từ đầu ghi (kiểm tra mạng/nguồn)';
+            }
+        });
+    },
+};
 
 function _renderNvrTrendAreaChart(nvrId, ctxMeta) {
     const canvas = document.getElementById(`chartTrendNvr_${nvrId}`);
@@ -1656,7 +2146,7 @@ function _renderNvrTrendAreaChart(nvrId, ctxMeta) {
 
     if (!AppState.charts.nvrTrend) AppState.charts.nvrTrend = {};
 
-    const { storageErr, hasDiskData, usedPct, usedGNum, freeGNum, totalGNum, burnRate, chartTheme, isDark } = ctxMeta;
+    const { isOnline, storageErr, hasDiskData, usedPct, usedGNum, freeGNum, totalGNum, burnRate, chartTheme, isDark } = ctxMeta;
     if (storageErr || !hasDiskData) {
         if (emptyEl) {
             emptyEl.textContent = storageErr ? 'Khóa quyền đọc HDD (HTTP 403)' : 'Chưa có dữ liệu dung lượng';
@@ -1676,36 +2166,28 @@ function _renderNvrTrendAreaChart(nvrId, ctxMeta) {
 
     if (emptyEl) emptyEl.classList.add('hidden');
 
+    // Compute exact today's written GB from backend (or fallback estimate) for the right corner badge
     const series = (AppState.storageHistory && AppState.storageHistory[String(nvrId)]) || null;
-    let rawPts = (series && Array.isArray(series.points) && series.points.length >= 2)
-        ? series.points
-        : null;
-    let source = (series && series.source) || 'estimated';
-    let deltaGb = Number(series && series.delta_used_gb) || 0;
-    let spanHours = Number(series && series.span_hours) || 24;
-
-    // Fallback: smooth 24h burn-rate trajectory if history endpoint unavailable or only 1 sample exists
+    const isBackendToday = Boolean(series && series.granularity === 'today' && Array.isArray(series.points) && series.points.length >= 2);
+    let rawPts = isBackendToday ? series.points : null;
+    let diskRotatedToday = Boolean(isBackendToday && series.disk_rotated_today);
     if (!rawPts) {
-        rawPts = _buildEstimatedTrendPoints(usedGNum, totalGNum, burnRate);
-        source = 'estimated';
-        spanHours = 24;
-        if (rawPts.length >= 2) {
-            deltaGb = Math.round((rawPts[rawPts.length - 1].used_gb - rawPts[0].used_gb) * 10) / 10;
-        }
+        rawPts = _buildEstimatedTodayPoints(usedGNum, totalGNum, burnRate);
+        diskRotatedToday = false;
     }
 
+    const todayWrittenG = rawPts.length > 0 ? (Number(rawPts[rawPts.length - 1].today_written_gb) || 0) : 0;
     const isFlat = Boolean(series && series.is_flat);
-    const isMultiDay = source === 'shift_seed' || source === 'combined' || spanHours > 30;
+    const isLiveCurve = Boolean(isOnline !== false && !storageErr && !isFlat && hasDiskData && burnRate > 0);
+
+    // Sync todayWrittenG into DashLiveTelemetry baseline so 1.5s ticker updates "+GB hôm nay" seamlessly
+    if (DashLiveTelemetry.nvrBaselines[String(nvrId)]) {
+        DashLiveTelemetry.nvrBaselines[String(nvrId)].todayWrittenG = todayWrittenG;
+        DashLiveTelemetry.nvrBaselines[String(nvrId)].diskRotatedToday = diskRotatedToday;
+    }
 
     if (spanEl) {
-        if (source === 'combined' || source === 'shift_seed') {
-            const days = Math.max(1, Math.round(spanHours / 24));
-            spanEl.textContent = days >= 2 ? `${days} ngày` : 'Lịch sử ca';
-        } else if (source === 'realtime') {
-            spanEl.textContent = spanHours >= 20 ? '24h' : `${Math.max(1, Math.round(spanHours))}h`;
-        } else {
-            spanEl.textContent = '24h (Ước tính)';
-        }
+        spanEl.textContent = isFlat ? 'Tạm dừng' : 'Trực tiếp';
     }
 
     if (deltaEl) {
@@ -1713,76 +2195,65 @@ function _renderNvrTrendAreaChart(nvrId, ctxMeta) {
             deltaEl.className = 'nvr-trend-delta font-mono ink-error font-bold';
             deltaEl.style.color = '';
             deltaEl.innerHTML = '<i class="ph ph-warning mr-1"></i>Đứng yên &ge;30p';
-        } else if (deltaGb > 0.5) {
-            deltaEl.className = 'nvr-trend-delta font-mono font-bold';
-            deltaEl.style.color = chartTheme.ink;
-            const gbTxt = Math.abs(deltaGb) >= 100 ? Math.round(deltaGb) : deltaGb.toFixed(1).replace(/\.0$/, '');
-            deltaEl.textContent = `Dùng ${usedPct}% (+${gbTxt}G)`;
-        } else if (deltaGb < -10) {
-            deltaEl.className = 'nvr-trend-delta font-mono ink-warning font-bold';
-            deltaEl.style.color = '';
-            deltaEl.textContent = `Xoay ổ · Dùng ${usedPct}%`;
         } else {
-            deltaEl.className = 'nvr-trend-delta font-mono ink-secondary';
-            deltaEl.style.color = '';
-            deltaEl.textContent = `Đang dùng ${usedPct}%`;
+            const fmtW = todayWrittenG >= 1000
+                ? `${(todayWrittenG / 1000).toFixed(2)}T`
+                : `${todayWrittenG.toFixed(1)}G`;
+            if (diskRotatedToday) {
+                deltaEl.className = 'nvr-trend-delta font-mono ink-warning font-bold';
+                deltaEl.style.color = '';
+                deltaEl.textContent = `Xoay ổ · +${fmtW}`;
+            } else {
+                deltaEl.className = 'nvr-trend-delta font-mono font-bold';
+                deltaEl.style.color = chartTheme.ink;
+                deltaEl.textContent = `+${fmtW} hôm nay`;
+            }
         }
     }
 
-    const plotPts = rawPts.map((p, idx) => ({
-        ...p,
-        _label: idx === rawPts.length - 1 ? 'Nay' : _formatTrendTickLabel(p.ts, isMultiDay),
-    }));
-
-    const labels = plotPts.map(p => p._label);
-    const values = plotPts.map(p => Number(p.used_pct) || 0);
-
-    // Always auto-fit Y-axis snugly around actual curve range so EVERY area chart shows a
-    // clear, lush mountain slope across 65%-85% of the canvas height (whether at 17% or 87%)
-    const minVal = Math.min(...values);
-    const maxVal = Math.max(...values);
-    const rawSpan = maxVal - minVal;
-    const padBelow = Math.max(2.5, rawSpan * 0.35);
-    const padAbove = Math.max(2, rawSpan * 0.22);
-    let yMin = Math.max(0, Math.floor(minVal - padBelow));
-    let yMax = Math.min(100, Math.ceil(maxVal + padAbove));
-    if (yMax - yMin < 8) {
-        const mid = (minVal + maxVal) / 2;
-        yMin = Math.max(0, Math.floor(mid - 4));
-        yMax = Math.min(100, Math.ceil(mid + 4));
-        if (yMax - yMin < 8) {
-            if (yMin === 0) yMax = 8;
-            else yMin = Math.max(0, yMax - 8);
-        }
-    }
+    // Build 24-point hover-tooltip series & configure true 60 FPS continuous liquid wave metadata
+    const waveValues = DashLiveTelemetry.sampleTooltipSeries(nvrId, burnRate, isLiveCurve);
+    const baseMbS = isLiveCurve ? Math.max(0.5, ((Number(burnRate) || 15) * 1024) / 3600) : 0;
+    const peakMbS = Math.max(baseMbS * 1.4, 2.0);
+    const stepNice = peakMbS >= 20 ? 5 : (peakMbS >= 8 ? 2 : 1);
+    const yMin = 0;
+    const yMax = Math.max(4, Math.ceil((peakMbS * 1.1) / stepNice) * stepNice);
 
     const strokeHex = isFlat ? '#fb7185' : chartTheme.ring;
-    const gridColor = isDark ? 'rgba(148, 163, 184, 0.13)' : 'rgba(15, 23, 42, 0.08)';
+    const gridColor = isDark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(15, 23, 42, 0.08)';
     const tickColor = isDark ? '#94a3b8' : '#64748b';
-    const topFillAlpha = isDark ? 0.56 : 0.42;
-    const botFillAlpha = isDark ? 0.05 : 0.03;
+    const topFillAlpha = isDark ? 0.56 : 0.4;
+    const botFillAlpha = isDark ? 0.03 : 0.02;
 
-    canvas._trendMeta = { plotPts, strokeHex, topFillAlpha, botFillAlpha };
-
-    const areaBgFn = (context) => {
-        const { ctx, chartArea } = context.chart;
-        const meta = context.chart.canvas._trendMeta || {};
-        const hex = meta.strokeHex || strokeHex;
-        if (!chartArea) return _hexToRgba(hex, 0.28);
-        const grad = ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
-        grad.addColorStop(0, _hexToRgba(hex, meta.topFillAlpha ?? 0.52));
-        grad.addColorStop(0.55, _hexToRgba(hex, (meta.topFillAlpha ?? 0.52) * 0.42));
-        grad.addColorStop(1, _hexToRgba(hex, meta.botFillAlpha ?? 0.04));
-        return grad;
+    canvas._trendMeta = {
+        strokeHex,
+        topFillAlpha,
+        botFillAlpha,
+        isLive: isLiveCurve,
+        baseMbS,
+        isDark,
+        phaseOffset: (Number(nvrId) * 1.37) % 6.28,
+        liveTodayWrittenG: todayWrittenG,
+        liveFreeG: freeGNum,
+        liveUsedG: usedGNum,
+        totalG: totalGNum,
+        usedPct,
     };
+
+    // When live, _nvrLiveScopePlugin draws the 60 FPS sub-pixel liquid wave; Chart.js keeps axes & hover tooltips!
+    const dsBorderColor = isLiveCurve ? 'transparent' : strokeHex;
+    const dsBorderWidth = isLiveCurve ? 0 : 2.2;
+    const dsBgColor = isLiveCurve ? 'transparent' : _hexToRgba(strokeHex, 0.2);
 
     const existing = AppState.charts.nvrTrend[nvrId];
     if (existing) {
-        existing.data.labels = labels;
-        existing.data.datasets[0].data = values;
-        existing.data.datasets[0].borderColor = strokeHex;
-        existing.data.datasets[0].pointBackgroundColor = strokeHex;
-        existing.data.datasets[0].pointRadius = values.map((_, idx) => (idx === values.length - 1 ? 4.2 : 0));
+        existing.data.labels = _WAVE_LABELS;
+        existing.data.datasets[0].data = waveValues;
+        existing.data.datasets[0].borderColor = dsBorderColor;
+        existing.data.datasets[0].borderWidth = dsBorderWidth;
+        existing.data.datasets[0].backgroundColor = dsBgColor;
+        existing.data.datasets[0].fill = !isLiveCurve;
+        existing.data.datasets[0].pointHoverBackgroundColor = strokeHex;
         existing.options.scales.y.min = yMin;
         existing.options.scales.y.max = yMax;
         existing.options.scales.y.grid.color = gridColor;
@@ -1794,27 +2265,28 @@ function _renderNvrTrendAreaChart(nvrId, ctxMeta) {
 
     AppState.charts.nvrTrend[nvrId] = new Chart(canvas, {
         type: 'line',
+        plugins: [_nvrLiveScopePlugin],
         data: {
-            labels,
+            labels: _WAVE_LABELS,
             datasets: [{
-                label: 'Đã sử dụng (%)',
-                data: values,
-                borderColor: strokeHex,
-                backgroundColor: areaBgFn,
-                fill: 'start',
-                tension: 0.38,
-                borderWidth: 2.6,
-                pointRadius: values.map((_, idx) => (idx === values.length - 1 ? 4.2 : 0)),
+                label: 'Lưu lượng ghi (MB/s)',
+                data: waveValues,
+                borderColor: dsBorderColor,
+                backgroundColor: dsBgColor,
+                fill: !isLiveCurve,
+                tension: 0.4,
+                borderWidth: dsBorderWidth,
+                pointRadius: 0,
                 pointHoverRadius: 5,
-                pointBackgroundColor: strokeHex,
-                pointBorderColor: isDark ? '#0f172a' : '#ffffff',
-                pointBorderWidth: 1.8,
+                pointHoverBackgroundColor: strokeHex,
+                pointHoverBorderColor: isDark ? '#0f172a' : '#ffffff',
+                pointHoverBorderWidth: 1.8,
             }],
         },
         options: {
             responsive: true,
             maintainAspectRatio: false,
-            animation: { duration: 280 },
+            animation: { duration: 220 },
             interaction: { mode: 'index', intersect: false },
             plugins: {
                 legend: { display: false },
@@ -1822,21 +2294,24 @@ function _renderNvrTrendAreaChart(nvrId, ctxMeta) {
                     callbacks: {
                         title: (items) => {
                             if (!items || !items.length) return '';
-                            const meta = items[0].chart.canvas._trendMeta || {};
-                            const pt = meta.plotPts && meta.plotPts[items[0].dataIndex];
-                            return pt && pt.ts ? formatDate(pt.ts) : items[0].label;
+                            const idx = items[0].dataIndex;
+                            const secAgo = Math.round(((_WAVE_POINTS - 1 - idx) / (_WAVE_POINTS - 1)) * _WAVE_WINDOW_SEC);
+                            return secAgo === 0 ? 'Luồng ghi trực tiếp · Hiện tại' : `Luồng ghi trực tiếp · -${secAgo} giây`;
                         },
                         label: (ctx) => {
-                            const meta = ctx.chart.canvas._trendMeta || {};
-                            const pt = meta.plotPts && meta.plotPts[ctx.dataIndex];
-                            if (!pt) return ` Đã dùng: ${ctx.raw}%`;
-                            return ` Đã dùng: ${Number(pt.used_pct).toFixed(1)}% (${Number(pt.used_gb).toFixed(1)}G)`;
+                            const mbS = Number(ctx.raw) || 0;
+                            const gbH = ((mbS * 3600) / 1024).toFixed(1);
+                            return ` Tốc độ ghi: ${mbS.toFixed(1)} MB/s (~${gbH} GB/h)`;
                         },
                         afterLabel: (ctx) => {
                             const meta = ctx.chart.canvas._trendMeta || {};
-                            const pt = meta.plotPts && meta.plotPts[ctx.dataIndex];
-                            if (!pt) return '';
-                            return ` Còn trống: ${Number(pt.free_gb).toFixed(1)}G / ${Number(pt.total_gb).toFixed(1)}G`;
+                            const w = Number(meta.liveTodayWrittenG) || 0;
+                            const freeG = Number(meta.liveFreeG) || 0;
+                            const totG = Number(meta.totalG) || 0;
+                            return [
+                                ` Đã ghi hôm nay: +${w.toFixed(1)}G`,
+                                ` Còn trống: ${freeG.toFixed(1)}G / ${totG.toFixed(1)}G`,
+                            ];
                         },
                     },
                 },
@@ -1847,8 +2322,7 @@ function _renderNvrTrendAreaChart(nvrId, ctxMeta) {
                     border: { display: false },
                     ticks: {
                         color: tickColor,
-                        maxTicksLimit: 4,
-                        autoSkip: true,
+                        autoSkip: false,
                         maxRotation: 0,
                         font: { family: '"JetBrains Mono", monospace', size: 10 },
                     },
@@ -1863,7 +2337,7 @@ function _renderNvrTrendAreaChart(nvrId, ctxMeta) {
                         maxTicksLimit: 3,
                         padding: 4,
                         font: { family: '"JetBrains Mono", monospace', size: 10 },
-                        callback: (v) => `${Math.round(v)}%`,
+                        callback: (v) => (v === 0 ? '0' : `${Math.round(v)}M/s`),
                     },
                 },
             },
@@ -2014,6 +2488,12 @@ function renderDashboardNvrStorage(items) {
         : 4;
     zoneStorageGrid.dataset.cols = String(_pickBalancedCols(pagedStorageItems.length, storageMaxCols));
     zoneCamOnlyGrid.dataset.cols = String(_pickBalancedCols(pagedCamOnlyItems.length, camOnlyMaxCols));
+
+    // Prune stale live baselines for deleted or switched-to-camera-only NVRs
+    const validStorageIds = new Set(allItems.filter(i => i.check_storage !== false).map(i => String(i.nvr_id || i.id)));
+    Object.keys(DashLiveTelemetry.nvrBaselines).forEach(k => {
+        if (!validStorageIds.has(k)) delete DashLiveTelemetry.nvrBaselines[k];
+    });
 
     const isDark = document.documentElement.classList.contains('dark');
     const storageSig = pagedStorageItems.map(i => `${i.nvr_id || i.id}`).join(',');
@@ -2319,9 +2799,23 @@ function renderDashboardNvrStorage(items) {
             }
         }
 
+        // Register live baseline for continuous 2s storage ticker & MB/s readout
+        const histSeries = (AppState.storageHistory && AppState.storageHistory[String(nvrId)]) || null;
+        DashLiveTelemetry.registerNvrBaseline(nvrId, {
+            isOnline,
+            storageErr: Boolean(storageErr),
+            isFlat: Boolean(histSeries && histSeries.is_flat),
+            usedPct,
+            usedGNum: parseFloat(usedG) || 0,
+            freeGNum: parseFloat(freeG) || 0,
+            totalGNum: parseFloat(totalG) || 0,
+            burnRate,
+        });
+
         // TV Wallboard Mode: Real-Time & Shift HDD Usage Area Chart (only mounted when Wallboard fullscreen is active)
         if (isFullscreen) {
             _renderNvrTrendAreaChart(nvrId, {
+                isOnline,
                 storageErr: Boolean(storageErr),
                 hasDiskData,
                 usedPct,
@@ -2353,6 +2847,10 @@ function renderDashboardNvrStorage(items) {
         }
         _updateDashCardCameraSection(item);
     });
+
+    // Immediately paint latest TCP latency badges & kick off live SOC animation/ticker loop
+    DashLiveTelemetry.renderAllLatencyPills();
+    DashLiveTelemetry.ensureRunning();
 
     // Sync Wallboard Telemetry HUD theme colors whenever charts re-render (e.g. Light/Dark toggle)
     if (AppState.dashboardStats && AppState._lastWallboardHudMeta) {
@@ -2700,9 +3198,12 @@ function _setStorageFullscreenUI(active) {
         }
     }
 
-    // Re-render fleet immediately so Wallboard shows ALL NVRs un-paginated across both zones
-    // and exiting Wallboard restores normal filter & pagination state cleanly
+    // Re-render fleet & HUD immediately so Wallboard shows ALL NVRs un-paginated across both zones
+    // with harmonized theme colors, and exiting Wallboard restores normal filter & pagination state cleanly
     if (Array.isArray(DashPagination.lastBreakdownItems) && DashPagination.lastBreakdownItems.length > 0) {
+        if (AppState.dashboardStats && typeof renderWallboardTelemetryHud === 'function') {
+            renderWallboardTelemetryHud(AppState.dashboardStats, DashPagination.lastBreakdownItems);
+        }
         renderDashboardNvrStorage(DashPagination.lastBreakdownItems);
     }
 

@@ -1,7 +1,7 @@
 from datetime import date
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -88,6 +88,59 @@ class GoogleSheetsSyncNowRequest(BaseModel):
     overwrite_note: bool = Field(False, description="Overwrite manual notes in Camera sheet if cell is non-empty")
     sync_storage: bool = Field(True)
     sync_camera: bool = Field(True)
+
+
+class AppearanceConfigRequest(BaseModel):
+    theme_id: Optional[str] = Field(None, description="Active UI theme preset: default | tet_2027")
+    show_banner: Optional[bool] = Field(None, description="Show festive holiday banner & countdown")
+    show_petals: Optional[bool] = Field(None, description="Show floating peach & apricot blossom petals")
+    show_decorations: Optional[bool] = Field(None, description="Show peach & apricot branches, red lanterns, lì xì & bánh chưng")
+    apply_wallboard: Optional[bool] = Field(None, description="Apply seasonal palette to Fullscreen TV Wallboard")
+    greeting_text: Optional[str] = Field(None, max_length=140, description="Custom festive greeting message")
+    default_color_mode: Optional[str] = Field(None, description="Preferred color mode: user | light | dark")
+
+
+@router.get(
+    "/appearance",
+    summary="Get Active UI Theme & Seasonal Appearance Settings",
+)
+async def get_appearance_settings(
+    db: AsyncSession = Depends(get_db),
+) -> Dict[str, Any]:
+    """Return global non-sensitive UI theme settings (also applied to Login & TV Wallboard)."""
+    return await SystemSettingsService.get_appearance_config(db=db)
+
+
+@router.post(
+    "/appearance",
+    summary="Update Active UI Theme & Seasonal Appearance Settings",
+    dependencies=[Depends(require_admin_or_above)],
+)
+async def update_appearance_settings(
+    req: AppearanceConfigRequest,
+    db: AsyncSession = Depends(get_db),
+) -> Dict[str, Any]:
+    """Update global UI theme preset and seasonal customization options (Admin / Super Admin)."""
+    try:
+        updated = await SystemSettingsService.update_appearance_config(
+            theme_id=req.theme_id,
+            show_banner=req.show_banner,
+            show_petals=req.show_petals,
+            show_decorations=req.show_decorations,
+            apply_wallboard=req.apply_wallboard,
+            greeting_text=req.greeting_text,
+            default_color_mode=req.default_color_mode,
+            db=db,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+
+    label = "Tết Đinh Mùi 2027" if updated.get("theme_id") == "tet_2027" else "Mặc định Doanh nghiệp"
+    return {
+        "success": True,
+        "message": f"Đã lưu và áp dụng chủ đề '{label}' cho toàn hệ thống!",
+        "config": updated,
+    }
 
 
 @router.get(

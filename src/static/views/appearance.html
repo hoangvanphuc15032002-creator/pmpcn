@@ -1,0 +1,226 @@
+<!-- ======================================================================= -->
+<!-- VIEW: APPEARANCE & SEASONAL THEME ADMINISTRATION (ADMIN / SUPER ADMIN)  -->
+<!-- ======================================================================= -->
+
+<!-- 1. Page Header -->
+<section class="page-header">
+    <div>
+        <h1 class="page-title">Giao Diện &amp; Chủ Đề Hệ Thống</h1>
+        <p class="page-subtitle">Tùy chỉnh chủ đề hiển thị toàn hệ thống theo mùa lễ hội (Tết Đinh Mùi 2027) và đồng bộ tự động tới các máy trạm &amp; màn hình TV Wallboard.</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2.5">
+        <button type="button" onclick="resetAppearanceToDefault()" class="btn btn-secondary">
+            <i class="ph ph-arrow-counter-clockwise text-base"></i>
+            <span>Khôi Phục Mặc Định</span>
+        </button>
+        <button type="button" id="btnSaveAppearance" onclick="saveAppearanceSettings()" class="btn btn-primary">
+            <i class="ph ph-floppy-disk text-base"></i>
+            <span>Lưu &amp; Áp Dụng Toàn Hệ Thống</span>
+        </button>
+    </div>
+</section>
+
+<!-- Live Preview Notice -->
+<div id="appearancePreviewNotice" class="hidden px-4 py-2.5 rounded-lg flex flex-wrap items-center justify-between gap-2 text-sm"
+    style="background-color: var(--status-warning-bg); border: 1px solid var(--status-warning-border); color: var(--status-warning-ink);">
+    <span class="inline-flex items-center gap-2 font-medium">
+        <i class="ph ph-eye text-base"></i>
+        <span>Bạn đang <strong>xem trước trực tiếp</strong> giao diện mới trên trình duyệt này. Bấm <strong>Lưu &amp; Áp Dụng Toàn Hệ Thống</strong> để phát hành cho tất cả máy trạm &amp; TV Wallboard.</span>
+    </span>
+    <button type="button" onclick="loadAppearanceSettingsView(true)" class="text-xs font-bold underline hover:opacity-80">Hủy xem trước</button>
+</div>
+
+<!-- 2. Theme Preset Gallery -->
+<section class="surface-panel overflow-hidden">
+    <div class="surface-header flex flex-wrap items-center justify-between gap-2">
+        <div>
+            <h2 class="section-title">Chọn Chủ Đề Hiển Thị</h2>
+            <p class="section-subtitle">Bấm vào từng chủ đề để xem trước ngay lập tức. Toàn bộ màu cảnh báo Online/Offline và biểu đồ ổ cứng luôn được giữ rõ ràng.</p>
+        </div>
+        <span id="appearanceActiveBadge" class="badge badge-info font-semibold">Đang dùng: Mặc định</span>
+    </div>
+
+    <div class="p-5 grid grid-cols-1 md:grid-cols-2 gap-5">
+        <!-- Preset 1: Default Enterprise SOC -->
+        <button type="button" id="themeCard_default" onclick="selectAppearancePreset('default')" class="theme-preset-card active">
+            <div class="theme-preview-stage" style="background: linear-gradient(135deg, #0b1120 0%, #111827 100%);">
+                <div class="theme-preview-bar" style="background: #0e1526; border-bottom: 1px solid #233049; color: #f1f5f9;">
+                    <span>NVR Operations SOC</span>
+                    <span style="color: #60a5fa;">Chuyên nghiệp</span>
+                </div>
+                <div class="theme-preview-body">
+                    <div class="rounded" style="background: #162033; border: 1px solid #233049;"></div>
+                    <div class="flex flex-col gap-1.5">
+                        <div class="grid grid-cols-3 gap-1.5 h-8">
+                            <div class="rounded" style="background: #172236; border-top: 2px solid #38bdf8;"></div>
+                            <div class="rounded" style="background: #172236; border-top: 2px solid #34d399;"></div>
+                            <div class="rounded" style="background: #172236; border-top: 2px solid #818cf8;"></div>
+                        </div>
+                        <div class="flex-1 rounded" style="background: #141e30; border: 1px solid #233049;"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="font-display text-base font-bold ink-primary">Mặc Định Doanh Nghiệp</span>
+                        <span id="themeActiveTag_default" class="badge badge-info text-xs">Đang chọn</span>
+                    </div>
+                    <p class="text-sm ink-secondary mt-1 leading-relaxed">
+                        Bảng màu Xanh Navy / Trắng chuẩn phần mềm giám sát doanh nghiệp, trung tính, tối giản cho vận hành hằng ngày.
+                    </p>
+                </div>
+                <div class="flex items-center -space-x-1.5 flex-shrink-0 pt-0.5" aria-hidden="true">
+                    <span class="theme-preview-swatch" style="background: #f8fafc;"></span>
+                    <span class="theme-preview-swatch" style="background: #0b1120;"></span>
+                    <span class="theme-preview-swatch" style="background: #2563eb;"></span>
+                    <span class="theme-preview-swatch" style="background: #16a34a;"></span>
+                </div>
+            </div>
+        </button>
+
+        <!-- Preset 2: Tết Đinh Mùi 2027 (Modern Vietnamese Lunar New Year – Premium Festive UI) -->
+        <button type="button" id="themeCard_tet_2027" onclick="selectAppearancePreset('tet_2027')" class="theme-preset-card">
+            <div class="theme-preview-stage" style="background: radial-gradient(circle at 18% 20%, rgba(184,32,37,0.45), transparent 62%), linear-gradient(135deg, #230C13 0%, #3A121C 100%); border-color: rgba(217, 174, 85, 0.72);">
+                <div class="theme-preview-bar" style="background: linear-gradient(90deg, #801C24 0%, #B82025 50%, #801C24 100%); border-bottom: 1.5px solid #D9AE55; color: #F5E6BD;">
+                    <span>Xuân Đinh Mùi 2027</span>
+                    <span style="color: #D9AE55;">Premium Festive</span>
+                </div>
+                <div class="theme-preview-body">
+                    <div class="rounded flex flex-col items-center justify-center text-[10px] gap-1" style="background: #2D0E17; border: 1px solid rgba(217, 174, 85, 0.42); color: #F5E6BD;">
+                        <span>✦</span><span>2027</span>
+                    </div>
+                    <div class="flex flex-col gap-1.5">
+                        <div class="grid grid-cols-3 gap-1.5 h-8">
+                            <div class="rounded" style="background: #36121C; border-top: 2.5px solid #456B4B;"></div>
+                            <div class="rounded" style="background: #36121C; border-top: 2.5px solid #D9AE55;"></div>
+                            <div class="rounded" style="background: #36121C; border-top: 2.5px solid #B82025;"></div>
+                        </div>
+                        <div class="flex-1 rounded px-2 flex items-center justify-between text-[10px] font-semibold" style="background: #230B12; border: 1px solid rgba(217, 174, 85, 0.34); color: #F5E6BD;">
+                            <span>Đỏ Tết · Vàng Kim · Kem Ấm</span>
+                            <span style="color: #D9AE55;">Hoa đào · Lì xì</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="font-display text-base font-bold ink-primary">Tết Nguyên Đán 2027 (Cao Cấp)</span>
+                        <span class="badge badge-warning text-xs">Lễ Tết</span>
+                        <span id="themeActiveTag_tet_2027" class="hidden badge badge-online text-xs">Đang chọn</span>
+                    </div>
+                    <p class="text-sm ink-secondary mt-1 leading-relaxed">
+                        Phong cách Tết Việt hiện đại sang trọng với bảng màu <strong>Đỏ Tết #B82025 · Vàng Kim #D9AE55 · Kem Ấm #FFF9EF · Xanh Lá #456B4B</strong>, cành Đào/Mai, Đèn Lồng, Bao Lì Xì, Đồng Xu Vàng, pháo hoa banner, hoa rơi &amp; hạt sáng vàng lung linh.
+                    </p>
+                </div>
+                <div class="flex items-center -space-x-1.5 flex-shrink-0 pt-0.5" aria-hidden="true">
+                    <span class="theme-preview-swatch" style="background: #B82025;"></span>
+                    <span class="theme-preview-swatch" style="background: #801C24;"></span>
+                    <span class="theme-preview-swatch" style="background: #D9AE55;"></span>
+                    <span class="theme-preview-swatch" style="background: #FFF9EF;"></span>
+                    <span class="theme-preview-swatch" style="background: #456B4B;"></span>
+                </div>
+            </div>
+        </button>
+    </div>
+</section>
+
+<!-- 3. Detailed Theme & TV Wallboard Customization -->
+<section class="surface-panel overflow-hidden">
+    <div class="surface-header">
+        <h2 class="section-title">Tùy Chọn Hiển Thị &amp; Hiệu Ứng Tết 2027</h2>
+        <p class="section-subtitle">Bật/tắt linh hoạt từng thành phần trang trí để phù hợp với máy văn phòng và màn hình TV giám sát 24/7.</p>
+    </div>
+
+    <div class="p-5 grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Left column: Feature toggles -->
+        <div class="space-y-3.5">
+            <label class="flex items-start justify-between gap-4 p-3.5 rounded-lg surface-subtle cursor-pointer">
+                <div class="min-w-0">
+                    <div class="font-semibold text-[15px] ink-primary flex items-center gap-2">
+                        <i class="ph ph-sparkle text-base ink-warning"></i>
+                        <span>Thanh Chúc Xuân &amp; Đếm Ngược Tết 2027</span>
+                    </div>
+                    <p class="text-xs ink-secondary mt-1">Hiển thị dải lời chúc Tết 2027 kèm đèn lồng lắc lư, pháo hoa nhẹ và đếm ngược Tết ở cả màn hình chính lẫn phía trên cùng khi phóng to TV Wallboard.</p>
+                </div>
+                <input type="checkbox" id="appShowBanner" onchange="onAppearanceFormPreview()" class="mt-1 w-5 h-5 accent-red-600 cursor-pointer flex-shrink-0" checked>
+            </label>
+
+            <label class="flex items-start justify-between gap-4 p-3.5 rounded-lg surface-subtle cursor-pointer">
+                <div class="min-w-0">
+                    <div class="font-semibold text-[15px] ink-primary flex items-center gap-2">
+                        <i class="ph ph-confetti text-base ink-error"></i>
+                        <span>Cành Hoa Đào &amp; Hoa Mai, Đèn Lồng Đỏ, Bao Lì Xì &amp; Bánh Chưng</span>
+                    </div>
+                    <p class="text-xs ink-secondary mt-1">Cành Hoa Đào hồng &amp; Hoa Mai vàng đung đưa 2 góc trên kèm Đèn Lồng Đỏ và góc Bao Lì Xì 2027 · Đồng Xu Vàng · Bánh Chưng Xanh.</p>
+                </div>
+                <input type="checkbox" id="appShowDecorations" onchange="onAppearanceFormPreview()" class="mt-1 w-5 h-5 accent-red-600 cursor-pointer flex-shrink-0" checked>
+            </label>
+
+            <label class="flex items-start justify-between gap-4 p-3.5 rounded-lg surface-subtle cursor-pointer">
+                <div class="min-w-0">
+                    <div class="font-semibold text-[15px] ink-primary flex items-center gap-2">
+                        <i class="ph ph-flower-lotus text-base ink-warning"></i>
+                        <span>Hoa Đào / Hoa Mai Rơi Nhẹ &amp; Hạt Sáng Vàng Kim</span>
+                    </div>
+                    <p class="text-xs ink-secondary mt-1">Cánh hoa đào hồng, hoa mai vàng rơi chậm tự nhiên cùng các hạt sáng vàng lung linh (không cản thao tác bấm chuột).</p>
+                </div>
+                <input type="checkbox" id="appShowPetals" onchange="onAppearanceFormPreview()" class="mt-1 w-5 h-5 accent-red-600 cursor-pointer flex-shrink-0" checked>
+            </label>
+
+            <label class="flex items-start justify-between gap-4 p-3.5 rounded-lg surface-subtle cursor-pointer">
+                <div class="min-w-0">
+                    <div class="font-semibold text-[15px] ink-primary flex items-center gap-2">
+                        <i class="ph ph-television text-base ink-brand"></i>
+                        <span>Áp Dụng Không Khí Tết Lên TV Wallboard 55 Inch</span>
+                    </div>
+                    <p class="text-xs ink-secondary mt-1">Hiển thị thanh chúc xuân, Hoa đào &amp; Hoa mai, Đèn lồng đỏ, Bánh chưng, nền đỏ trầm viền vàng kim ngay trên TV (vẫn giữ 0 thanh cuộn).</p>
+                </div>
+                <input type="checkbox" id="appApplyWallboard" onchange="onAppearanceFormPreview()" class="mt-1 w-5 h-5 accent-red-600 cursor-pointer flex-shrink-0" checked>
+            </label>
+        </div>
+
+        <!-- Right column: Custom greeting + Default color mode -->
+        <div class="space-y-4">
+            <div class="form-group">
+                <label for="appGreetingText" class="form-label">Câu Chúc Tết Hiển Thị Trên Thanh Chúc Xuân</label>
+                <input type="text" id="appGreetingText" maxlength="140" oninput="onAppearanceFormPreview()"
+                    placeholder="Chúc Mừng Năm Mới – An Khang Thịnh Vượng · Xuân Đinh Mùi 2027"
+                    class="form-input">
+                <div class="flex flex-wrap items-center gap-1.5 mt-2">
+                    <span class="text-xs ink-muted mr-1">Gợi ý nhanh:</span>
+                    <button type="button" onclick="setAppearanceGreetingPreset('Chúc Mừng Năm Mới – An Khang Thịnh Vượng · Xuân Đinh Mùi 2027')"
+                        class="btn btn-ghost btn-sm text-xs py-0.5 px-2">An Khang Thịnh Vượng</button>
+                    <button type="button" onclick="setAppearanceGreetingPreset('Chúc Mừng Năm Mới 2027 · Giám Sát An Toàn · Vận Hành Thông Suốt 24/7')"
+                        class="btn btn-ghost btn-sm text-xs py-0.5 px-2">Vận Hành 24/7</button>
+                    <button type="button" onclick="setAppearanceGreetingPreset('Tân Xuân Đinh Mùi 2027 · Chúc Đội Ngũ Trực Camera Năm Mới Bình An & Thành Công')"
+                        class="btn btn-ghost btn-sm text-xs py-0.5 px-2">Chúc Đội Trực IT</button>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="appDefaultColorMode" class="form-label">Chế Độ Nền Sáng / Tối Mặc Định</label>
+                <select id="appDefaultColorMode" onchange="onAppearanceFormPreview()" class="form-input">
+                    <option value="user">Để từng máy tự chọn Sáng / Tối (Khuyên dùng)</option>
+                    <option value="light">Ưu tiên Giao diện Sáng (Giấy Dó ấm)</option>
+                    <option value="dark">Ưu tiên Giao diện Tối (Sơn Mài Đỏ Huyền · Hợp TV SOC)</option>
+                </select>
+                <p class="text-xs ink-muted mt-1.5">Nhân viên vẫn có thể bấm nút Sáng / Tối ở góc trên bất kỳ lúc nào.</p>
+            </div>
+
+            <div class="p-3.5 rounded-lg surface-subtle flex items-center justify-between gap-3">
+                <div class="text-xs ink-secondary leading-relaxed">
+                    <strong class="ink-primary block mb-0.5">Đồng bộ tự động tới TV Wallboard</strong>
+                    Sau khi bấm <strong>Lưu &amp; Áp Dụng Toàn Hệ Thống</strong>, màn hình TV đang treo sẽ tự cập nhật giao diện mới trong chu kỳ làm mới kế tiếp mà không cần tải lại trang.
+                </div>
+                <button type="button" onclick="switchTab('dashboard'); toggleStorageChartsFullscreen()" class="btn btn-secondary btn-sm flex-shrink-0">
+                    <i class="ph ph-corners-out text-sm"></i>
+                    <span>Xem thử TV</span>
+                </button>
+            </div>
+        </div>
+    </div>
+</section>

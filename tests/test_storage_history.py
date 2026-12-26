@@ -325,3 +325,110 @@ async def test_storage_history_no_zoneinfo_and_burn_rate_estimate_on_empty_histo
     assert s["points"][0]["used_gb"] < s["points"][-1]["used_gb"]
     assert s["delta_used_gb"] > 0
     assert s["is_flat"] is False
+
+
+@pytest.mark.asyncio
+async def test_storage_history_daily_7_days_mode(history_db):
+    factory = history_db
+    now = datetime.now(timezone.utc)
+    vn_today = (now + timedelta(hours=7)).date()
+
+    async with factory() as db:
+        nvr = NVR(
+            name="BL2-Daily",
+            ip="10.0.10.1",
+            port=80,
+            username="admin",
+            password="pw",
+            status=NVRStatus.ONLINE,
+            check_storage=True,
+            channel_count=32,
+            hdd_status=[{"total_bytes": 11000 * GIB, "used_bytes": 6200 * GIB}],
+            last_polled_at=now,
+        )
+        db.add(nvr)
+        await db.flush()
+
+        # Real shift checkpoints for the previous 3 days
+        for days_ago, used_g in ((3, 4100), (2, 4800), (1, 5500)):
+            db.add(
+                ShiftInspection(
+                    inspection_date=vn_today - timedelta(days=days_ago),
+                    shift_type=ShiftType.AFTERNOON,
+                    shift_label="Ca Chiều (14h - 07h)",
+                    shift_duration_hours=17.0,
+                    nvr_id=nvr.id,
+                    nvr_name=nvr.name,
+                    nvr_ip=nvr.ip,
+                    total_bytes=11000 * GIB,
+                    used_bytes=used_g * GIB,
+                    free_bytes=(11000 - used_g) * GIB,
+                    status=ShiftStorageStatus.SAFE,
+                )
+            )
+        await db.commit()
+        nvr_id = nvr.id
+
+    hdr = {"Authorization": f"Bearer {create_access_token('tv_manager', UserRole.MANAGER.value)}"}
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        resp = await ac.get("/api/v1/dashboard/storage-history?granularity=daily&days=7", headers=hdr)
+        assert resp.status_code == 200
+        body = resp.json()
+
+    assert body["granularity"] == "daily"
+    assert body["days"] == 7
+    s = body["series"][str(nvr_id)]
+    assert s["granularity"] == "daily"
+    assert len(s["points"]) == 7
+    assert s["points"][-1]["date_label"] == "Nay"
+    assert s["points"][-1]["used_gb"] == 6200.0
+    # Real shift readings for days -3, -2, -1 preserved accurately
+    assert s["points"][3]["used_gb"] == 4100.0
+    assert s["points"][4]["used_gb"] == 4800.0
+    assert s["points"][5]["used_gb"] == 5500.0
+    assert s["points"][5]["daily_delta_gb"] == 700.0
+    assert s["avg_daily_gb"] > 0
+    assert s["source"] == "daily_hybrid"
+
+
+@pytest.mark.asyncio
+async def test_storage_history_today_hourly_mode(history_db):
+    factory = history_db
+    now = datetime.now(timezone.utc)
+
+    async with factory() as db:
+        nvr = NVR(
+            name="BL2-Today",
+            ip="10.0.11.1",
+            port=80,
+            username="admin",
+            password="pw",
+            status=NVRStatus.ONLINE,
+            check_storage=True,
+            channel_count=32,
+            hdd_status=[{"total_bytes": 11000 * GIB, "used_bytes": 4500 * GIB}],
+            last_polled_at=now,
+        )
+        db.add(nvr)
+        await db.commit()
+        nvr_id = nvr.id
+
+    hdr = {"Authorization": f"Bearer {create_access_token('tv_manager', UserRole.MANAGER.value)}"}
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        resp = await ac.get("/api/v1/dashboard/storage-history?granularity=today", headers=hdr)
+        assert resp.status_code == 200
+        body = resp.json()
+
+    assert body["granularity"] == "today"
+    s = body["series"][str(nvr_id)]
+    assert s["granularity"] == "today"
+    pts = s["points"]
+    assert len(pts) >= 2
+    assert pts[0]["time_label"] == "00:00"
+    assert pts[0]["today_written_gb"] == 0.0
+    assert pts[-1]["time_label"] == "Nay"
+    assert pts[-1]["used_gb"] == 4500.0
+    assert pts[-1]["today_written_gb"] >= 0.0
+    assert s["is_flat"] is False

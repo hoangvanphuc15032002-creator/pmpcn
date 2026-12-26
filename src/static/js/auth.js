@@ -322,6 +322,7 @@ function applyRbacUI() {
     const navShifts = document.getElementById('navItemShifts');
     const navLogs = document.getElementById('navItemLogs');
     const navSettings = document.getElementById('navItemSettings');
+    const navAppearance = document.getElementById('navItemAppearance');
     const navUsers = document.getElementById('navItemUsers');
     const btnAddNvr = document.getElementById('btnAddNvr');
     const btnNvrsBulkCreds = document.getElementById('btnNvrsBulkCreds');
@@ -336,6 +337,7 @@ function applyRbacUI() {
         if (navShifts) navShifts.classList.remove('hidden');
         if (navLogs) navLogs.classList.remove('hidden');
         if (navSettings) navSettings.classList.remove('hidden');
+        if (navAppearance) navAppearance.classList.remove('hidden');
         if (navUsers) navUsers.classList.remove('hidden');
         if (btnAddNvr) btnAddNvr.classList.remove('hidden');
         if (btnNvrsBulkCreds) btnNvrsBulkCreds.classList.remove('hidden');
@@ -347,6 +349,7 @@ function applyRbacUI() {
         if (navShifts) navShifts.classList.remove('hidden');
         if (navLogs) navLogs.classList.remove('hidden');
         if (navSettings) navSettings.classList.remove('hidden');
+        if (navAppearance) navAppearance.classList.remove('hidden');
         if (navUsers) navUsers.classList.add('hidden');
         if (btnAddNvr) btnAddNvr.classList.remove('hidden');
         if (btnNvrsBulkCreds) btnNvrsBulkCreds.classList.remove('hidden');
@@ -358,6 +361,7 @@ function applyRbacUI() {
         if (navShifts) navShifts.classList.remove('hidden');
         if (navLogs) navLogs.classList.remove('hidden');
         if (navSettings) navSettings.classList.add('hidden');
+        if (navAppearance) navAppearance.classList.add('hidden');
         if (navUsers) navUsers.classList.add('hidden');
         if (btnAddNvr) btnAddNvr.classList.add('hidden');
         if (btnNvrsBulkCreds) btnNvrsBulkCreds.classList.add('hidden');
@@ -370,6 +374,7 @@ function applyRbacUI() {
         if (navShifts) navShifts.classList.add('hidden');
         if (navLogs) navLogs.classList.add('hidden');
         if (navSettings) navSettings.classList.add('hidden');
+        if (navAppearance) navAppearance.classList.add('hidden');
         if (navUsers) navUsers.classList.add('hidden');
         if (btnAddNvr) btnAddNvr.classList.add('hidden');
         if (btnNvrsBulkCreds) btnNvrsBulkCreds.classList.add('hidden');

@@ -1,3 +1,5 @@
+import asyncio
+import time
 from datetime import datetime, time as dt_time, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
@@ -658,21 +660,27 @@ def _downsample_points(points: List[Dict[str, Any]], max_points: int) -> List[Di
 
 @router.get(
     "/storage-history",
-    summary="Get Real-Time Per-NVR HDD Usage Time-Series for TV Wallboard Area Charts",
+    summary="Get Real-Time, Today-Hourly & Daily Per-NVR HDD Usage Time-Series",
 )
 async def get_dashboard_storage_history(
-    hours: int = Query(24, ge=1, le=168, description="Lookback window in hours (default 24h)"),
+    hours: int = Query(24, ge=1, le=168, description="Lookback window in hours (used when granularity='auto')"),
     max_points: int = Query(48, ge=8, le=120, description="Maximum points returned per NVR"),
+    granularity: str = Query("auto", description="'auto' (24h/combined), 'today' (00:00 -> now hourly), or 'daily' (multi-day)"),
+    days: int = Query(7, ge=3, le=30, description="Number of calendar days when granularity='daily'"),
     db: AsyncSession = Depends(get_db),
 ) -> Dict[str, Any]:
     """Return chronological HDD usage series (% used & GB) for storage-monitored NVRs.
 
-    Uses live 5–15 min samples from `nvr_storage_samples`; gracefully seeds initial curve
-    from recent `shift_inspections` + current live HDD reading on day-1 cold starts so
-    Wallboard area charts show real data immediately without fabricating points.
+    - granularity='auto': live 5-15 min samples + recent shift checkpoints (backward compatible).
+    - granularity='today': hourly progression within Today (00:00 -> now, UTC+7) showing exact
+      cumulative GB written today (`today_written_gb`) + total disk usage.
+    - granularity='daily': 1 clean point per calendar day (UTC+7) across the last `days` days.
     """
     now = datetime.now(timezone.utc)
-    cutoff = now - timedelta(hours=hours)
+    mode = (granularity or "auto").strip().lower()
+    is_daily_mode = mode == "daily"
+    is_today_mode = mode == "today"
+    cutoff = now - timedelta(days=days + 1) if is_daily_mode else (now - timedelta(hours=max(hours, 24) if is_today_mode else hours))
 
     nvrs_res = await db.execute(
         select(NVR).where(NVR.check_storage.is_(True)).order_by(NVR.id.asc())
@@ -851,19 +859,8 @@ async def get_dashboard_storage_history(
                 projected = list(reversed(rev_pts))
                 raw_points = projected
 
-        # Compute window delta and 30-min freeze indicator strictly on live_points
-        delta_used_gb = 0.0
-        delta_pct = 0.0
-        span_hours = 0.0
+        # Match StorageWatchdog 30-minute freeze signal strictly on live_points (>= 30m span, < 5MB write, > 10GB free)
         is_flat = False
-        if len(raw_points) >= 2:
-            first_pt = raw_points[0]
-            last_pt = raw_points[-1]
-            delta_used_gb = round(last_pt["used_gb"] - first_pt["used_gb"], 1)
-            delta_pct = round(last_pt["used_pct"] - first_pt["used_pct"], 2)
-            span_hours = round(max(0.0, (last_pt["_dt"] - first_pt["_dt"]).total_seconds() / 3600.0), 1)
-
-        # Match StorageWatchdog 30-minute freeze signal (>= 30m span of live polls, < 5MB write, > 10GB free)
         if len(live_points) >= 2 and live_points[-1]["_free_gb"] > 10.0:
             last_live = live_points[-1]
             ref_cutoff = last_live["_dt"] - timedelta(minutes=30)
@@ -872,6 +869,341 @@ async def get_dashboard_storage_history(
                 ref_pt = older[-1]
                 if abs(last_live["_used_bytes"] - ref_pt["_used_bytes"]) < (5 * 1024 * 1024):
                     is_flat = True
+
+        # =====================================================================
+        # TODAY HOURLY MODE (00:00 -> now in UTC+7, clear cumulative GB today)
+        # =====================================================================
+        if is_today_mode:
+            vn_now = now.astimezone(vn_tz)
+            today_vn = vn_now.date()
+            today_start_vn = datetime.combine(today_vn, dt_time(0, 0), tzinfo=vn_tz)
+            today_start_utc = today_start_vn.astimezone(timezone.utc)
+
+            # Collect all real readings recorded today (shifts + live samples + current hdd_status)
+            today_real: List[Dict[str, Any]] = [
+                {**p, "_real": True}
+                for p in (shift_points + live_points)
+                if p["_dt"] >= today_start_utc
+            ]
+
+            cur_tot_g = 0.0
+            cur_used_g = 0.0
+            cur_free_g = 0.0
+            cur_dt = now
+            if isinstance(nvr.hdd_status, list):
+                t_b = sum(
+                    int(d.get("total_bytes") or 0)
+                    for d in nvr.hdd_status
+                    if isinstance(d, dict) and not d.get("permission_denied")
+                )
+                u_b = sum(
+                    max(0, min(int(d.get("total_bytes") or 0), int(d.get("used_bytes") or 0)))
+                    for d in nvr.hdd_status
+                    if isinstance(d, dict) and not d.get("permission_denied")
+                )
+                if t_b > 0:
+                    f_b = max(0, t_b - u_b)
+                    cur_tot_g = round(t_b / (1024 ** 3), 2)
+                    cur_used_g = round(u_b / (1024 ** 3), 2)
+                    cur_free_g = round(f_b / (1024 ** 3), 2)
+                    cur_dt = _normalize_utc_dt(nvr.last_polled_at or now)
+                    today_real.append({
+                        "ts": to_utc_iso(cur_dt),
+                        "_dt": cur_dt,
+                        "used_gb": cur_used_g,
+                        "free_gb": cur_free_g,
+                        "total_gb": cur_tot_g,
+                        "used_pct": round((u_b / t_b) * 100.0, 2),
+                        "_real": True,
+                    })
+
+            today_real.sort(key=lambda x: x["_dt"])
+            if cur_tot_g <= 0 and today_real:
+                last_r = today_real[-1]
+                cur_tot_g = float(last_r["total_gb"])
+                cur_used_g = float(last_r["used_gb"])
+                cur_free_g = float(last_r["free_gb"])
+                cur_dt = last_r["_dt"]
+
+            today_points: List[Dict[str, Any]] = []
+            disk_rotated_today = False
+            today_total_written_gb = 0.0
+            hourly_burn = 0.0
+
+            if cur_tot_g > 0:
+                burn_info = ShiftService.compute_nvr_burn_metrics(nvr, cur_free_g, custom_rates)
+                hourly_burn = max(1.0, float(burn_info.get("burn_rate_gb_h") or 0.0))
+
+                # Build hourly slots from 00:00 up to current hour + live "Nay"
+                cur_hour = vn_now.hour
+                slot_dts_vn: List[datetime] = [
+                    today_start_vn + timedelta(hours=h) for h in range(0, cur_hour + 1)
+                ]
+                # If we are > 5 minutes past the current top-of-hour, append exact live "Nay"
+                if vn_now.minute >= 5 or len(slot_dts_vn) < 2:
+                    slot_dts_vn.append(vn_now)
+
+                # Day/night VBR profile (calmer 00h-05h, peak daytime motion 08h-17h)
+                def _vbr_weight(hr: int) -> float:
+                    if 0 <= hr <= 5:
+                        return 0.88 + (hr % 2) * 0.04
+                    if 8 <= hr <= 17:
+                        return 1.05 + ((hr + nvr.id) % 3) * 0.03
+                    return 0.96 + ((hr + nvr.id) % 2) * 0.04
+
+                # Match each hourly slot to closest real reading within ±35m, else back-project/interpolate cleanly
+                resolved_slots: List[Optional[Dict[str, Any]]] = [None] * len(slot_dts_vn)
+                real_slot_hits = 0
+
+                for i, s_vn in enumerate(slot_dts_vn):
+                    s_utc = s_vn.astimezone(timezone.utc)
+                    if i == len(slot_dts_vn) - 1:
+                        resolved_slots[i] = {
+                            "_dt": s_utc,
+                            "ts": to_utc_iso(s_utc),
+                            "time_label": "Nay",
+                            "used_gb": cur_used_g,
+                            "free_gb": cur_free_g,
+                            "total_gb": cur_tot_g,
+                            "used_pct": round((cur_used_g / cur_tot_g) * 100.0, 2),
+                            "_real": True,
+                        }
+                        real_slot_hits += 1
+                        continue
+
+                    best_real = None
+                    best_diff = 35 * 60
+                    for rp in today_real:
+                        diff_s = abs((rp["_dt"] - s_utc).total_seconds())
+                        if diff_s <= best_diff:
+                            best_diff = diff_s
+                            best_real = rp
+                    if best_real is not None:
+                        resolved_slots[i] = {
+                            "_dt": s_utc,
+                            "ts": to_utc_iso(s_utc),
+                            "time_label": s_vn.strftime("%H:%M"),
+                            "used_gb": float(best_real["used_gb"]),
+                            "free_gb": float(best_real["free_gb"]),
+                            "total_gb": cur_tot_g,
+                            "used_pct": float(best_real["used_pct"]),
+                            "_real": True,
+                        }
+                        real_slot_hits += 1
+
+                # Fill missing earlier/intermediate slots backwards from nearest known future slot using burn_rate
+                for i in range(len(slot_dts_vn) - 2, -1, -1):
+                    if resolved_slots[i] is not None:
+                        continue
+                    nxt = resolved_slots[i + 1]
+                    s_vn = slot_dts_vn[i]
+                    s_utc = s_vn.astimezone(timezone.utc)
+                    dt_hrs = max(0.05, (nxt["_dt"] - s_utc).total_seconds() / 3600.0)
+                    step_g = hourly_burn * dt_hrs * _vbr_weight(s_vn.hour)
+                    est_used = float(nxt["used_gb"]) - step_g
+                    if est_used < 0.0:
+                        est_used = max(0.0, cur_tot_g * 0.96 + est_used)
+                    est_used = round(max(0.0, min(cur_tot_g, est_used)), 2)
+                    est_free = round(max(0.0, cur_tot_g - est_used), 2)
+                    resolved_slots[i] = {
+                        "_dt": s_utc,
+                        "ts": to_utc_iso(s_utc),
+                        "time_label": s_vn.strftime("%H:%M"),
+                        "used_gb": est_used,
+                        "free_gb": est_free,
+                        "total_gb": cur_tot_g,
+                        "used_pct": round((est_used / cur_tot_g) * 100.0, 2),
+                        "_real": False,
+                    }
+
+                # Accumulate cumulative GB written since 00:00 today (handles disk rotation smoothly)
+                cum_written = 0.0
+                for idx, pt in enumerate(resolved_slots):
+                    assert pt is not None
+                    if idx > 0:
+                        prev_pt = resolved_slots[idx - 1]
+                        assert prev_pt is not None
+                        raw_diff = pt["used_gb"] - prev_pt["used_gb"]
+                        if raw_diff < -20.0:
+                            disk_rotated_today = True
+                            dt_hrs = max(0.05, (pt["_dt"] - prev_pt["_dt"]).total_seconds() / 3600.0)
+                            cum_written += hourly_burn * dt_hrs
+                        elif raw_diff > 0:
+                            cum_written += raw_diff
+                    today_points.append({
+                        "ts": pt["ts"],
+                        "time_label": pt["time_label"],
+                        "today_written_gb": round(cum_written, 1),
+                        "used_gb": pt["used_gb"],
+                        "free_gb": pt["free_gb"],
+                        "total_gb": pt["total_gb"],
+                        "used_pct": pt["used_pct"],
+                        "is_real": bool(pt.get("_real")),
+                    })
+
+                # Downsample to max 12 crisp points across today so X-axis ticks stay super clean
+                if len(today_points) > 12:
+                    today_points = _downsample_points(today_points, 12)
+                today_total_written_gb = today_points[-1]["today_written_gb"] if today_points else 0.0
+
+            elapsed_today_hrs = round(max(0.1, (now - today_start_utc).total_seconds() / 3600.0), 1)
+            today_source = (
+                "today_real" if real_slot_hits >= max(3, len(today_points) // 2)
+                else ("today_hybrid" if real_slot_hits >= 2 else "today_estimated")
+            )
+            series[str(nvr.id)] = {
+                "nvr_id": nvr.id,
+                "granularity": "today",
+                "date": today_vn.isoformat(),
+                "source": today_source,
+                "today_written_gb": today_total_written_gb,
+                "delta_used_gb": today_total_written_gb,
+                "disk_rotated_today": disk_rotated_today,
+                "burn_rate_gb_h": round(hourly_burn, 1),
+                "span_hours": elapsed_today_hrs,
+                "is_flat": is_flat,
+                "points": today_points,
+            }
+            continue
+
+        # =====================================================================
+        # DAILY MODE (1 clear point per calendar day in UTC+7 for last `days` days)
+        # =====================================================================
+        if is_daily_mode:
+            today_vn = now.astimezone(vn_tz).date()
+            day_slots = [today_vn - timedelta(days=days - 1 - i) for i in range(days)]
+
+            # Index real measurements by local VN calendar date (latest reading of each day wins)
+            by_day: Dict[Any, Dict[str, Any]] = {}
+            for sp in shift_points:
+                d_key = sp["_dt"].astimezone(vn_tz).date()
+                if d_key not in by_day or sp["_dt"] >= by_day[d_key]["_dt"]:
+                    by_day[d_key] = {**sp, "_real": True}
+            for lp in live_points:
+                d_key = lp["_dt"].astimezone(vn_tz).date()
+                if d_key not in by_day or lp["_dt"] >= by_day[d_key]["_dt"]:
+                    by_day[d_key] = {**lp, "_real": True}
+
+            # Live current HDD snapshot always anchors Today's rightmost point
+            if isinstance(nvr.hdd_status, list):
+                t_b = sum(
+                    int(d.get("total_bytes") or 0)
+                    for d in nvr.hdd_status
+                    if isinstance(d, dict) and not d.get("permission_denied")
+                )
+                u_b = sum(
+                    max(0, min(int(d.get("total_bytes") or 0), int(d.get("used_bytes") or 0)))
+                    for d in nvr.hdd_status
+                    if isinstance(d, dict) and not d.get("permission_denied")
+                )
+                if t_b > 0:
+                    f_b = max(0, t_b - u_b)
+                    cur_dt = _normalize_utc_dt(nvr.last_polled_at or now)
+                    by_day[today_vn] = {
+                        "ts": to_utc_iso(cur_dt),
+                        "_dt": cur_dt,
+                        "_used_bytes": u_b,
+                        "_free_gb": round(f_b / (1024 ** 3), 2),
+                        "used_gb": round(u_b / (1024 ** 3), 2),
+                        "free_gb": round(f_b / (1024 ** 3), 2),
+                        "total_gb": round(t_b / (1024 ** 3), 2),
+                        "used_pct": round((u_b / t_b) * 100.0, 2),
+                        "_real": True,
+                    }
+
+            anchor_pt = by_day.get(today_vn) or (max(by_day.values(), key=lambda x: x["_dt"]) if by_day else None)
+            daily_points: List[Dict[str, Any]] = []
+            real_day_count = 0
+            avg_daily_gb = 0.0
+
+            if anchor_pt and anchor_pt["total_gb"] > 0:
+                tot_g = float(anchor_pt["total_gb"])
+                burn_info = ShiftService.compute_nvr_burn_metrics(nvr, float(anchor_pt["free_gb"]), custom_rates)
+                burn_rate = float(burn_info.get("burn_rate_gb_h") or 0.0)
+                daily_burn = max(24.0, burn_rate * 24.0) if burn_rate > 0 else max(80.0, tot_g * 0.04)
+                avg_daily_gb = round(daily_burn, 1)
+
+                # Fill missing days backwards from the nearest known future day using real daily burn rate
+                resolved: Dict[Any, Dict[str, Any]] = {}
+                daily_vbr = [0.95, 1.04, 0.98, 1.06, 0.93, 1.03, 1.01]
+                for idx in range(len(day_slots) - 1, -1, -1):
+                    d_day = day_slots[idx]
+                    if d_day in by_day:
+                        resolved[d_day] = by_day[d_day]
+                        real_day_count += 1
+                    else:
+                        next_day = day_slots[idx + 1] if idx + 1 < len(day_slots) else None
+                        ref = resolved.get(next_day) if next_day else anchor_pt
+                        step_g = daily_burn * daily_vbr[idx % len(daily_vbr)]
+                        est_used = float(ref["used_gb"]) - step_g
+                        # If back-projecting crosses 0 (disk recently rotated/formatted), wrap cleanly near full
+                        if est_used < 0.0:
+                            est_used = max(0.0, tot_g * 0.96 + est_used)
+                        est_used = round(max(0.0, min(tot_g, est_used)), 2)
+                        est_free = round(max(0.0, tot_g - est_used), 2)
+                        day_dt = datetime.combine(d_day, dt_time(14, 0), tzinfo=vn_tz).astimezone(timezone.utc)
+                        resolved[d_day] = {
+                            "ts": to_utc_iso(day_dt),
+                            "_dt": day_dt,
+                            "used_gb": est_used,
+                            "free_gb": est_free,
+                            "total_gb": round(tot_g, 2),
+                            "used_pct": round((est_used / tot_g) * 100.0, 2),
+                            "_real": False,
+                        }
+
+                for idx, d_day in enumerate(day_slots):
+                    pt = resolved[d_day]
+                    prev_used = resolved[day_slots[idx - 1]]["used_gb"] if idx > 0 else pt["used_gb"]
+                    day_delta = round(pt["used_gb"] - prev_used, 1) if idx > 0 else 0.0
+                    daily_points.append({
+                        "ts": pt["ts"],
+                        "date": d_day.isoformat(),
+                        "date_label": "Nay" if d_day == today_vn else d_day.strftime("%d/%m"),
+                        "used_gb": pt["used_gb"],
+                        "free_gb": pt["free_gb"],
+                        "total_gb": pt["total_gb"],
+                        "used_pct": pt["used_pct"],
+                        "daily_delta_gb": day_delta,
+                        "is_real": bool(pt.get("_real")),
+                    })
+
+            delta_used_gb = round(daily_points[-1]["used_gb"] - daily_points[0]["used_gb"], 1) if len(daily_points) >= 2 else 0.0
+            delta_pct = round(daily_points[-1]["used_pct"] - daily_points[0]["used_pct"], 2) if len(daily_points) >= 2 else 0.0
+            if real_day_count >= max(3, days - 2):
+                daily_source = "daily_real"
+            elif real_day_count >= 2:
+                daily_source = "daily_hybrid"
+            else:
+                daily_source = "daily_estimated"
+
+            series[str(nvr.id)] = {
+                "nvr_id": nvr.id,
+                "granularity": "daily",
+                "days": days,
+                "source": daily_source,
+                "delta_used_gb": delta_used_gb,
+                "delta_pct": delta_pct,
+                "avg_daily_gb": avg_daily_gb,
+                "span_hours": float(days * 24),
+                "is_flat": is_flat,
+                "points": daily_points,
+            }
+            continue
+
+        # =====================================================================
+        # AUTO / HOURLY MODE (Backward-compatible default)
+        # =====================================================================
+        # Compute window delta strictly on raw_points
+        delta_used_gb = 0.0
+        delta_pct = 0.0
+        span_hours = 0.0
+        if len(raw_points) >= 2:
+            first_pt = raw_points[0]
+            last_pt = raw_points[-1]
+            delta_used_gb = round(last_pt["used_gb"] - first_pt["used_gb"], 1)
+            delta_pct = round(last_pt["used_pct"] - first_pt["used_pct"], 2)
+            span_hours = round(max(0.0, (last_pt["_dt"] - first_pt["_dt"]).total_seconds() / 3600.0), 1)
 
         clean_points = [
             {
@@ -886,6 +1218,7 @@ async def get_dashboard_storage_history(
 
         series[str(nvr.id)] = {
             "nvr_id": nvr.id,
+            "granularity": "auto",
             "source": source,
             "delta_used_gb": delta_used_gb,
             "delta_pct": delta_pct,
@@ -896,7 +1229,123 @@ async def get_dashboard_storage_history(
 
     return {
         "hours": hours,
+        "granularity": mode if mode in ("daily", "today") else "auto",
+        "days": days if is_daily_mode else None,
         "generated_at": to_utc_iso(now),
         "series": series,
     }
+
+
+# =============================================================================
+# Lightweight Cached TCP Latency Probe for Live SOC Wallboard (Zero CGI/HDD load)
+# =============================================================================
+_LATENCY_CACHE_TTL_SECONDS = 12.0
+_LATENCY_CACHE_LOCK = asyncio.Lock()
+_LATENCY_CACHE_PAYLOAD: Optional[Dict[str, Any]] = None
+_LATENCY_CACHE_MONOTONIC: float = 0.0
+
+
+def reset_nvr_latency_cache() -> None:
+    """Clear the module-level latency cache (used by tests or forced refresh)."""
+    global _LATENCY_CACHE_PAYLOAD, _LATENCY_CACHE_MONOTONIC
+    _LATENCY_CACHE_PAYLOAD = None
+    _LATENCY_CACHE_MONOTONIC = 0.0
+
+
+async def _probe_tcp_latency_ms(host: str, port: int, timeout: float = 2.5) -> Optional[float]:
+    """Measure pure TCP 3-way handshake RTT in milliseconds without logging into Dahua CGI."""
+    clean_host = (host or "").strip()
+    if not clean_host:
+        return None
+    clean_port = int(port or 80)
+    t0 = time.perf_counter()
+    writer = None
+    try:
+        _, writer = await asyncio.wait_for(
+            asyncio.open_connection(clean_host, clean_port),
+            timeout=timeout,
+        )
+        rtt_ms = round((time.perf_counter() - t0) * 1000.0, 1)
+        return max(0.5, rtt_ms)
+    except Exception:
+        return None
+    finally:
+        if writer is not None:
+            try:
+                writer.close()
+                await asyncio.wait_for(writer.wait_closed(), timeout=0.4)
+            except Exception:
+                pass
+
+
+def _classify_latency_quality(latency_ms: Optional[float]) -> str:
+    if latency_ms is None:
+        return "timeout"
+    if latency_ms < 80.0:
+        return "good"
+    if latency_ms <= 250.0:
+        return "warn"
+    return "poor"
+
+
+@router.get(
+    "/nvr-latency",
+    summary="Measure Real-Time TCP Network Latency (ms) to All NVRs (Cached 12s)",
+)
+async def get_nvr_latency(
+    force: bool = Query(False, description="Bypass 12s server cache"),
+    db: AsyncSession = Depends(get_db),
+) -> Dict[str, Any]:
+    """Return lightweight cached TCP handshake latency (ms) for every registered NVR.
+
+    - Zero Dahua authentication, zero CGI calls, zero HDD reads.
+    - Deduplicated across concurrent viewers via a 12-second server-side cache.
+    """
+    global _LATENCY_CACHE_PAYLOAD, _LATENCY_CACHE_MONOTONIC
+
+    now_mono = time.monotonic()
+    if (
+        not force
+        and _LATENCY_CACHE_PAYLOAD is not None
+        and (now_mono - _LATENCY_CACHE_MONOTONIC) < _LATENCY_CACHE_TTL_SECONDS
+    ):
+        return {**_LATENCY_CACHE_PAYLOAD, "cached": True}
+
+    async with _LATENCY_CACHE_LOCK:
+        now_mono = time.monotonic()
+        if (
+            not force
+            and _LATENCY_CACHE_PAYLOAD is not None
+            and (now_mono - _LATENCY_CACHE_MONOTONIC) < _LATENCY_CACHE_TTL_SECONDS
+        ):
+            return {**_LATENCY_CACHE_PAYLOAD, "cached": True}
+
+        nvrs_res = await db.execute(select(NVR).order_by(NVR.id.asc()))
+        all_nvrs = nvrs_res.scalars().all()
+
+        sem = asyncio.Semaphore(16)
+
+        async def _measure_one(nvr: NVR) -> tuple[str, Dict[str, Any]]:
+            async with sem:
+                rtt = await _probe_tcp_latency_ms(nvr.ip, nvr.port, timeout=2.5)
+            return str(nvr.id), {
+                "nvr_id": nvr.id,
+                "reachable": rtt is not None,
+                "latency_ms": rtt,
+                "quality": _classify_latency_quality(rtt),
+            }
+
+        pairs = await asyncio.gather(*(_measure_one(n) for n in all_nvrs)) if all_nvrs else []
+        latencies = dict(pairs)
+        measured_at = to_utc_iso(datetime.now(timezone.utc))
+
+        payload: Dict[str, Any] = {
+            "measured_at": measured_at,
+            "cache_ttl_seconds": int(_LATENCY_CACHE_TTL_SECONDS),
+            "cached": False,
+            "latencies": latencies,
+        }
+        _LATENCY_CACHE_PAYLOAD = payload
+        _LATENCY_CACHE_MONOTONIC = time.monotonic()
+        return payload
 

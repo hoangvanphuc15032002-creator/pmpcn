@@ -277,7 +277,7 @@ select option {
     font-size: 0.9375rem;
 }
 
-/* 5. MODALS — Clean Backdrop & Crisp Header/Footer Hierarchy */
+/* 5. MODALS — Clean Backdrop Fade & Smooth Scale Entrance */
 .modal-backdrop {
     position: fixed;
     inset: 0;
@@ -288,6 +288,7 @@ select option {
     justify-content: center;
     padding: 1rem;
     z-index: 60;
+    animation: modalBackdropFade 0.18s ease-out;
 }
 
 html.dark .modal-backdrop {
@@ -303,13 +304,18 @@ html.dark .modal-backdrop {
     max-height: 92vh;
     overflow-y: auto;
     position: relative;
-    animation: modalPop 0.16s var(--ease-precision);
+    animation: modalPop 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes modalBackdropFade {
+    from { opacity: 0; }
+    to { opacity: 1; }
 }
 
 @keyframes modalPop {
     from {
         opacity: 0;
-        transform: scale(0.985) translateY(6px);
+        transform: scale(0.945) translateY(10px);
     }
     to {
         opacity: 1;

@@ -37,6 +37,12 @@ SETTING_GSHEET_COLUMN_MAP = "gsheet_column_map"           # JSON map {str(nvr_id
 SETTING_GSHEET_PER_DRIVE_MULTILINE = "gsheet_per_drive_multiline"
 SETTING_GSHEET_LAST_SYNC = "gsheet_last_sync"             # JSON metadata of most recent sync attempt
 
+# UI Theme & Seasonal Appearance settings
+SETTING_UI_APPEARANCE = "ui_appearance_config"            # JSON object: theme_id, show_banner, show_petals, etc.
+ALLOWED_UI_THEMES = ("default", "tet_2027")
+ALLOWED_UI_COLOR_MODES = ("user", "light", "dark")
+DEFAULT_TET_2027_GREETING = "Xuân Đinh Mùi 2027 · An Khang Thịnh Vượng · Vạn Sự Như Ý"
+
 _CACHE: Dict[str, str] = {}
 
 
@@ -458,3 +464,92 @@ class SystemSettingsService:
             )
 
         return await cls.get_google_sheets_config(db=db)
+
+    @classmethod
+    async def get_appearance_config(cls, db: Optional[AsyncSession] = None) -> Dict[str, Any]:
+        """Retrieve global UI theme & seasonal appearance settings (safe defaults on cold start)."""
+        defaults: Dict[str, Any] = {
+            "theme_id": "default",
+            "show_banner": True,
+            "show_petals": True,
+            "show_decorations": True,
+            "apply_wallboard": True,
+            "greeting_text": DEFAULT_TET_2027_GREETING,
+            "default_color_mode": "user",
+        }
+        raw = await cls.get_value(SETTING_UI_APPEARANCE, default=None, db=db)
+        if not raw:
+            return defaults
+        try:
+            parsed = json.loads(raw)
+            if not isinstance(parsed, dict):
+                return defaults
+        except Exception:
+            return defaults
+
+        theme_id = str(parsed.get("theme_id", "default")).strip().lower()
+        if theme_id not in ALLOWED_UI_THEMES:
+            theme_id = "default"
+
+        color_mode = str(parsed.get("default_color_mode", "user")).strip().lower()
+        if color_mode not in ALLOWED_UI_COLOR_MODES:
+            color_mode = "user"
+
+        greeting = str(parsed.get("greeting_text") or DEFAULT_TET_2027_GREETING).strip()[:140]
+        if not greeting:
+            greeting = DEFAULT_TET_2027_GREETING
+
+        return {
+            "theme_id": theme_id,
+            "show_banner": bool(parsed.get("show_banner", True)),
+            "show_petals": bool(parsed.get("show_petals", True)),
+            "show_decorations": bool(parsed.get("show_decorations", True)),
+            "apply_wallboard": bool(parsed.get("apply_wallboard", True)),
+            "greeting_text": greeting,
+            "default_color_mode": color_mode,
+        }
+
+    @classmethod
+    async def update_appearance_config(
+        cls,
+        theme_id: Optional[str] = None,
+        show_banner: Optional[bool] = None,
+        show_petals: Optional[bool] = None,
+        show_decorations: Optional[bool] = None,
+        apply_wallboard: Optional[bool] = None,
+        greeting_text: Optional[str] = None,
+        default_color_mode: Optional[str] = None,
+        db: Optional[AsyncSession] = None,
+    ) -> Dict[str, Any]:
+        """Persist global UI theme & seasonal appearance configuration."""
+        current = await cls.get_appearance_config(db=db)
+
+        if theme_id is not None:
+            cand = str(theme_id).strip().lower()
+            if cand not in ALLOWED_UI_THEMES:
+                raise ValueError(f"Unsupported theme_id '{cand}'. Allowed: {', '.join(ALLOWED_UI_THEMES)}")
+            current["theme_id"] = cand
+
+        if show_banner is not None:
+            current["show_banner"] = bool(show_banner)
+        if show_petals is not None:
+            current["show_petals"] = bool(show_petals)
+        if show_decorations is not None:
+            current["show_decorations"] = bool(show_decorations)
+        if apply_wallboard is not None:
+            current["apply_wallboard"] = bool(apply_wallboard)
+        if greeting_text is not None:
+            clean_txt = str(greeting_text).strip()[:140]
+            current["greeting_text"] = clean_txt or DEFAULT_TET_2027_GREETING
+        if default_color_mode is not None:
+            cand_mode = str(default_color_mode).strip().lower()
+            if cand_mode in ALLOWED_UI_COLOR_MODES:
+                current["default_color_mode"] = cand_mode
+
+        await cls.set_value(
+            SETTING_UI_APPEARANCE,
+            json.dumps(current, ensure_ascii=False),
+            "Global UI theme & seasonal holiday appearance configuration",
+            db=db,
+        )
+        return current
