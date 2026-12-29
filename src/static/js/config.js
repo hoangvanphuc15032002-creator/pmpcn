@@ -4,6 +4,9 @@
 
 const API_BASE = '/api/v1';
 
+// Master feature switch for Seasonal Tết 2027 Theme (set false to force normal enterprise UI)
+const TET_THEME_ENABLED = true;
+
 const AppState = {
     token: localStorage.getItem('nvr_access_token') || null,
     currentUser: null,

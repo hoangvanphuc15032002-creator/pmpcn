@@ -852,33 +852,6 @@ html.dark .wb-brand-system {
     color: #f8fafc;
 }
 
-html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .wb-brand-logo-wrap {
-    border-color: #D9AE55;
-    box-shadow: 0 0 0 1.5px rgba(245, 230, 189, 0.4), 0 3px 12px rgba(128, 28, 36, 0.32);
-}
-
-html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .wb-brand-company {
-    color: #B82025;
-}
-
-html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .wb-brand-sep {
-    color: #D9AE55;
-}
-
-html.dark[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .wb-brand-company {
-    color: #F5E6BD;
-    text-shadow: 0 0 14px rgba(217, 174, 85, 0.38);
-}
-
-html.dark[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .wb-brand-system {
-    color: #FFF9EF;
-}
-
-/* When Tết decorations are enabled without the top Tết banner, keep top-left logo clear of corner branch */
-html[data-ui-theme="tet_2027"][data-tet-wallboard="true"][data-tet-decor="true"][data-tet-banner="false"] .storage-charts-fullscreen #wallboardHeaderBar {
-    padding-left: 7.4rem !important;
-}
-
 .storage-charts-fullscreen .dash-zone-title {
     font-size: 1.26rem !important;
     font-weight: 800 !important;
@@ -2435,7 +2408,7 @@ html[data-ui-theme="tet_2027"] .tet-only-inline {
     display: inline-flex;
 }
 
-/* 1. Tết 2027 Light Mode (Modern Warm Parchment #FFF9EF, Crisp White, Imperial Crimson & Gold) */
+/* 1. Tết 2027 Light Mode — Clean Default Cards/Tables over Warm Festive Tết Backdrop */
 html[data-ui-theme="tet_2027"]:not(.dark) {
     --tet-red: #B82025;
     --tet-red-deep: #801C24;
@@ -2445,56 +2418,22 @@ html[data-ui-theme="tet_2027"]:not(.dark) {
     --tet-white: #FFFFFF;
     --tet-jade: #456B4B;
 
-    --bg-canvas: #FFF9EF;
-    --bg-primary: #FFF9EF;
-    --bg-surface: #FFFFFF;
-    --bg-subtle: #FBF2E2;
-    --bg-elevated: #FFFFFF;
-    --bg-card: #FFFFFF;
-    --bg-card-hover: #FFFDF8;
-    --bg-recessed: #F6E9D2;
-    --bg-sidebar: #FFFBF4;
-    --bg-header: rgba(255, 249, 239, 0.94);
-
-    --border-subtle: #EFE1C6;
-    --border-default: #E7D3AF;
-    --border-medium: #D9AE55;
-    --border-strong: #B88A32;
-
-    --text-primary: #2B1215;
-    --text-secondary: #5E373A;
-    --text-muted: #865E59;
-
-    --brand-primary: #B82025;
-    --brand-primary-hover: #801C24;
-    --brand-primary-soft: #FCECED;
-    --brand-primary-border: rgba(184, 32, 37, 0.34);
-    --brand-primary-ink: #801C24;
-
-    --accent-signal: #B82025;
-    --accent-signal-soft: #FCECED;
-    --accent-signal-border: rgba(184, 32, 37, 0.34);
-    --accent-cta-bg: #B82025;
-    --accent-cta-hover: #801C24;
-    --border-accent: #D9AE55;
-
-    /* Refined Tết HDD Chart Tier Colors (High-clarity Heritage Jade -> Gold -> Crimson) */
-    --hdd-tier-abundant: #456B4B;
-    --hdd-tier-healthy: #D9AE55;
-    --hdd-tier-watch: #E09132;
-    --hdd-tier-low: #D95D39;
-    --hdd-tier-critical: #B82025;
+    /* ONLY canvas backdrop is festive warm Tết; all cards/panels/tables/borders/text/charts stay crisp Default */
+    --bg-canvas: #F9EAE0;
+    --bg-primary: #F9EAE0;
 }
 
-html[data-ui-theme="tet_2027"]:not(.dark) body {
+html[data-ui-theme="tet_2027"]:not(.dark) body,
+html[data-ui-theme="tet_2027"]:not(.dark) #appView {
     background:
-        radial-gradient(ellipse 52% 32% at 0% 0%, rgba(217, 174, 85, 0.14) 0%, transparent 68%),
-        radial-gradient(ellipse 52% 32% at 100% 0%, rgba(184, 32, 37, 0.08) 0%, transparent 68%),
-        radial-gradient(ellipse 46% 30% at 100% 100%, rgba(69, 107, 75, 0.06) 0%, transparent 65%),
-        linear-gradient(180deg, #FFF9EF 0%, #FFFDF8 52%, #FDF5E6 100%);
+        radial-gradient(ellipse 56% 36% at 0% 0%, rgba(184, 32, 37, 0.16) 0%, transparent 65%),
+        radial-gradient(ellipse 56% 36% at 100% 0%, rgba(217, 174, 85, 0.25) 0%, transparent 65%),
+        radial-gradient(ellipse 52% 34% at 100% 100%, rgba(184, 32, 37, 0.12) 0%, transparent 65%),
+        radial-gradient(ellipse 46% 32% at 0% 100%, rgba(217, 174, 85, 0.18) 0%, transparent 65%),
+        linear-gradient(160deg, #FBF0E4 0%, #FFF9EF 50%, #F7E5D8 100%);
 }
 
-/* 2. Tết 2027 Dark Mode & 55-inch TV Wallboard (Imperial Lacquer #801C24 & Metallic Gold #D9AE55) */
+/* 2. Tết 2027 Dark Mode — Clean Default Dark-Navy Cards/Tables over Velvet Crimson Tết Backdrop */
 html.dark[data-ui-theme="tet_2027"] {
     --tet-red: #B82025;
     --tet-red-deep: #801C24;
@@ -2504,60 +2443,25 @@ html.dark[data-ui-theme="tet_2027"] {
     --tet-white: #FFFFFF;
     --tet-jade: #456B4B;
 
-    --bg-canvas: #18080D;
-    --bg-primary: #18080D;
-    --bg-surface: #230C13;
-    --bg-subtle: #31121B;
-    --bg-elevated: #3B1621;
-    --bg-card: #230C13;
-    --bg-card-hover: #2E111A;
-    --bg-recessed: #120509;
-    --bg-sidebar: #1D0910;
-    --bg-header: rgba(29, 9, 16, 0.94);
-
-    --border-subtle: #4A1C28;
-    --border-default: #5C2231;
-    --border-medium: #8A4A3D;
-    --border-strong: #D9AE55;
-
-    --text-primary: #FFF9EF;
-    --text-secondary: #F5E6BD;
-    --text-muted: #C9A69A;
-
-    --brand-primary: #D9AE55;
-    --brand-primary-hover: #E8C574;
-    --brand-primary-soft: rgba(217, 174, 85, 0.17);
-    --brand-primary-border: rgba(217, 174, 85, 0.48);
-    --brand-primary-ink: #F5E6BD;
-
-    --accent-signal: #D9AE55;
-    --accent-signal-soft: rgba(217, 174, 85, 0.17);
-    --accent-signal-border: rgba(217, 174, 85, 0.48);
-    --accent-cta-bg: #B82025;
-    --accent-cta-hover: #801C24;
-    --border-accent: #D9AE55;
-
-    /* Luminous Dark-Mode Tết HDD Chart Tiers */
-    --hdd-tier-abundant: #5EA66B;
-    --hdd-tier-healthy: #E5BF6E;
-    --hdd-tier-watch: #F2A94B;
-    --hdd-tier-low: #EB6E44;
-    --hdd-tier-critical: #E0484D;
+    /* ONLY canvas backdrop is balanced velvet crimson; all cards/tables/HUD/charts stay crisp Default Dark Slate */
+    --bg-canvas: #540C14;
+    --bg-primary: #540C14;
 }
 
-html.dark[data-ui-theme="tet_2027"] body {
+html.dark[data-ui-theme="tet_2027"] body,
+html.dark[data-ui-theme="tet_2027"] #appView {
     background:
-        radial-gradient(ellipse 62% 38% at 10% 0%, rgba(184, 32, 37, 0.24) 0%, transparent 66%),
-        radial-gradient(ellipse 58% 36% at 92% 0%, rgba(217, 174, 85, 0.14) 0%, transparent 64%),
-        linear-gradient(180deg, #1B090F 0%, #130509 100%);
+        radial-gradient(ellipse 64% 44% at 8% 0%, rgba(184, 34, 42, 0.36) 0%, transparent 64%),
+        radial-gradient(ellipse 60% 40% at 92% 0%, rgba(226, 178, 84, 0.18) 0%, transparent 62%),
+        radial-gradient(ellipse 60% 42% at 50% 100%, rgba(148, 24, 32, 0.3) 0%, transparent 68%),
+        linear-gradient(180deg, #6B1019 0%, #540C14 50%, #3E080F 100%);
 }
 
 /* =============================================================================
-   HEADER, SIDEBAR & NAVIGATION — REFINED TẾT ACCENTS & SMOOTH INTERACTIONS
+   HEADER, SIDEBAR & NAVIGATION — SUBTLE TẾT ACCENTS ON CLEAN DEFAULT SURFACES
    ============================================================================= */
 html[data-ui-theme="tet_2027"] .top-header {
     position: sticky;
-    border-bottom: 1px solid rgba(217, 174, 85, 0.42);
 }
 
 html[data-ui-theme="tet_2027"] .top-header::before {
@@ -2566,34 +2470,15 @@ html[data-ui-theme="tet_2027"] .top-header::before {
     left: 0;
     right: 0;
     top: 0;
-    height: 3px;
+    height: 2.5px;
     background: linear-gradient(90deg, #801C24 0%, #B82025 22%, #D9AE55 50%, #B82025 78%, #801C24 100%);
     pointer-events: none;
 }
 
-html[data-ui-theme="tet_2027"] .app-sidebar {
-    border-right: 1px solid rgba(217, 174, 85, 0.36);
-}
-
-html[data-ui-theme="tet_2027"] .sidebar-header {
-    border-bottom-color: rgba(217, 174, 85, 0.34);
-    background: linear-gradient(135deg, rgba(184, 32, 37, 0.06) 0%, rgba(217, 174, 85, 0.09) 100%);
-}
-
-html.dark[data-ui-theme="tet_2027"] .sidebar-header {
-    background: linear-gradient(135deg, rgba(184, 32, 37, 0.24) 0%, rgba(217, 174, 85, 0.1) 100%);
-}
-
-/* Sidebar Brand Logo Crimson-Gold Frame & Blossom Accent */
+/* Sidebar Brand Blossom Accent (keeps clean default sidebar surface & links) */
 .sidebar-brand-mark {
     position: relative;
     transition: transform 0.22s var(--ease-precision), box-shadow 0.22s var(--ease-precision);
-}
-
-html[data-ui-theme="tet_2027"] .sidebar-brand-mark {
-    background: linear-gradient(135deg, #B82025 0%, #801C24 100%) !important;
-    box-shadow: 0 0 0 1.5px rgba(217, 174, 85, 0.78), 0 4px 12px rgba(128, 28, 36, 0.28);
-    color: #F5E6BD !important;
 }
 
 .tet-brand-blossom {
@@ -2629,164 +2514,28 @@ html.dark .tet-topbar-pill {
     border-color: rgba(217, 174, 85, 0.6);
 }
 
-/* Smooth Menu Transitions & Icon Micro-Interaction */
-html[data-ui-theme="tet_2027"] .nav-link {
-    transition: transform 0.2s var(--ease-precision), background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
-}
-
-html[data-ui-theme="tet_2027"] .nav-link:hover {
-    transform: translateX(3px);
-    background-color: rgba(217, 174, 85, 0.14);
-    border-color: rgba(217, 174, 85, 0.32);
-}
-
-html[data-ui-theme="tet_2027"] .nav-link:hover .nav-icon {
-    transform: scale(1.12);
-    color: #B82025;
-}
-
-html.dark[data-ui-theme="tet_2027"] .nav-link:hover .nav-icon {
-    color: #D9AE55;
-}
-
-html[data-ui-theme="tet_2027"] .nav-link.active {
-    background: linear-gradient(90deg, rgba(184, 32, 37, 0.12) 0%, rgba(217, 174, 85, 0.14) 100%);
-    border-color: rgba(217, 174, 85, 0.45);
-    color: #801C24;
-    font-weight: 700;
-}
-
-html[data-ui-theme="tet_2027"] .nav-link.active::before {
-    background: linear-gradient(180deg, #D9AE55 0%, #B82025 100%);
-    width: 3.5px;
-}
-
-html.dark[data-ui-theme="tet_2027"] .nav-link.active {
-    background: linear-gradient(90deg, rgba(184, 32, 37, 0.34) 0%, rgba(217, 174, 85, 0.14) 100%);
-    border-color: rgba(217, 174, 85, 0.45);
-    color: #F5E6BD;
-}
-
-/* =============================================================================
-   INTERACTIVE MICRO-ANIMATIONS — BUTTON SHEEN, CARD ELEVATION, CONTENT REVEAL
-   ============================================================================= */
-
-/* Primary CTA: Controlled Crimson-Gold Gradient + Soft Golden Light Sheen on Hover */
-html[data-ui-theme="tet_2027"] .btn-primary,
-html[data-ui-theme="tet_2027"] .btn-signal {
-    position: relative;
-    overflow: hidden;
-    background: linear-gradient(135deg, #B82025 0%, #801C24 100%) !important;
-    border: 1px solid rgba(217, 174, 85, 0.78) !important;
-    color: #FFF9EF !important;
-    box-shadow: 0 3px 12px rgba(128, 28, 36, 0.28), inset 0 1px 0 rgba(245, 230, 189, 0.32);
-    transition: transform 0.2s var(--ease-precision), box-shadow 0.22s ease, filter 0.22s ease;
-}
-
-html[data-ui-theme="tet_2027"] .btn-primary::after,
-html[data-ui-theme="tet_2027"] .btn-signal::after {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: -130%;
-    width: 75%;
-    height: 100%;
-    background: linear-gradient(105deg, transparent 15%, rgba(245, 230, 189, 0.38) 50%, transparent 85%);
-    transition: left 0.55s var(--ease-precision);
-    pointer-events: none;
-}
-
-html[data-ui-theme="tet_2027"] .btn-primary:hover:not(:disabled),
-html[data-ui-theme="tet_2027"] .btn-signal:hover:not(:disabled) {
-    transform: translateY(-1.5px);
-    box-shadow: 0 6px 18px rgba(184, 32, 37, 0.36), 0 0 0 1px rgba(217, 174, 85, 0.9);
-    filter: brightness(1.06);
-}
-
-html[data-ui-theme="tet_2027"] .btn-primary:hover:not(:disabled)::after,
-html[data-ui-theme="tet_2027"] .btn-signal:hover:not(:disabled)::after {
-    left: 145%;
-}
-
-html[data-ui-theme="tet_2027"] .btn-secondary {
-    transition: transform 0.18s var(--ease-precision), border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
-}
-
-html[data-ui-theme="tet_2027"] .btn-secondary:hover:not(:disabled) {
-    transform: translateY(-1px);
-    border-color: #D9AE55;
-    box-shadow: 0 4px 12px rgba(217, 174, 85, 0.18);
-}
-
-html[data-ui-theme="tet_2027"] .btn i {
-    transition: transform 0.2s var(--ease-precision);
-}
-
-html[data-ui-theme="tet_2027"] .btn:hover:not(:disabled) i:not(.animate-spin) {
-    transform: scale(1.1);
-}
-
-/* Dashboard Cards, Master Telemetry Strip & Subtle Hover Lift */
+/* Clean Default Surfaces floating crisply above Festive Tết Backdrop */
 html[data-ui-theme="tet_2027"] .surface-panel {
-    border-color: rgba(217, 174, 85, 0.42);
-    box-shadow: 0 2px 12px rgba(128, 28, 36, 0.05), inset 0 1px 0 rgba(217, 174, 85, 0.22);
-    transition: border-color 0.22s ease, box-shadow 0.22s ease;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.07);
 }
 
 html.dark[data-ui-theme="tet_2027"] .surface-panel {
-    border-color: rgba(217, 174, 85, 0.34);
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(217, 174, 85, 0.16);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
 }
 
-html[data-ui-theme="tet_2027"] .telemetry-strip {
-    border-color: rgba(217, 174, 85, 0.52);
-    background-color: rgba(217, 174, 85, 0.28);
-    box-shadow: 0 4px 18px rgba(128, 28, 36, 0.07);
-}
-
-html[data-ui-theme="tet_2027"] .telemetry-cell {
-    position: relative;
-    transition: transform 0.22s var(--ease-precision), background-color 0.2s ease, box-shadow 0.22s ease;
-}
-
-html[data-ui-theme="tet_2027"] .telemetry-cell::after {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 2.5px;
-    background: linear-gradient(90deg, #B82025 0%, #D9AE55 55%, transparent 100%);
-    opacity: 0.72;
-    pointer-events: none;
-}
-
-html[data-ui-theme="tet_2027"] .telemetry-cell:hover {
-    background-color: var(--bg-card-hover);
-}
-
-/* Smooth hover lift on NVR cards in normal view (kept calm/flat in Fullscreen TV Wallboard) */
 html[data-ui-theme="tet_2027"] body:not(.storage-wallboard-active) .nvr-storage-card,
 html[data-ui-theme="tet_2027"] body:not(.storage-wallboard-active) .nvr-camonly-card {
-    border-color: rgba(217, 174, 85, 0.38);
-    transition: transform 0.22s var(--ease-precision), border-color 0.22s ease, box-shadow 0.22s ease;
+    transition: transform 0.22s var(--ease-precision), border-color 0.2s ease, box-shadow 0.22s ease;
 }
 
 html[data-ui-theme="tet_2027"] body:not(.storage-wallboard-active) .nvr-storage-card:hover,
 html[data-ui-theme="tet_2027"] body:not(.storage-wallboard-active) .nvr-camonly-card:hover {
-    transform: translateY(-2.5px);
-    border-color: #D9AE55;
-    box-shadow: 0 10px 24px -8px rgba(128, 28, 36, 0.16), 0 0 0 1px rgba(217, 174, 85, 0.38);
-}
-
-html.dark[data-ui-theme="tet_2027"] body:not(.storage-wallboard-active) .nvr-storage-card:hover,
-html.dark[data-ui-theme="tet_2027"] body:not(.storage-wallboard-active) .nvr-camonly-card:hover {
-    box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(217, 174, 85, 0.52);
+    transform: translateY(-2px);
 }
 
 /* Page Content Staggered Fade-In + Slide-Up Reveal */
 html[data-ui-theme="tet_2027"] body:not(.storage-wallboard-active) .tab-content.active > section {
-    animation: tetContentSlideUp 0.42s var(--ease-precision) both;
+    animation: tetContentSlideUp 0.38s var(--ease-precision) both;
 }
 
 html[data-ui-theme="tet_2027"] body:not(.storage-wallboard-active) .tab-content.active > section:nth-child(2) {
@@ -2812,222 +2561,536 @@ html[data-ui-theme="tet_2027"] body:not(.storage-wallboard-active) .tab-content.
     }
 }
 
-/* Modal Tết Rim Accent */
-html[data-ui-theme="tet_2027"] .modal-dialog {
-    border-color: rgba(217, 174, 85, 0.52);
-    box-shadow: 0 24px 54px -14px rgba(128, 28, 36, 0.34), 0 0 0 1px rgba(217, 174, 85, 0.25);
-}
-
-html[data-ui-theme="tet_2027"] .modal-dialog::before {
-    content: "";
-    display: block;
-    height: 3px;
-    width: 100%;
-    background: linear-gradient(90deg, #801C24 0%, #B82025 30%, #D9AE55 55%, #B82025 80%, #801C24 100%);
-    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-}
-
-/* Auth / Login Hero Tết Heritage Framing */
-html[data-ui-theme="tet_2027"] .auth-hero {
+/* Auth / Login Hero Subtle Tết Backdrop behind crisp Default Login Card */
+html[data-ui-theme="tet_2027"]:not(.dark) .auth-hero {
     background:
-        radial-gradient(ellipse 68% 48% at 15% 10%, rgba(184, 32, 37, 0.1) 0%, transparent 65%),
-        radial-gradient(ellipse 55% 42% at 90% 90%, rgba(217, 174, 85, 0.16) 0%, transparent 65%),
-        var(--bg-subtle);
-    border-right-color: rgba(217, 174, 85, 0.45);
+        radial-gradient(ellipse 68% 48% at 15% 10%, rgba(184, 32, 37, 0.14) 0%, transparent 65%),
+        radial-gradient(ellipse 55% 42% at 90% 90%, rgba(217, 174, 85, 0.2) 0%, transparent 65%),
+        linear-gradient(160deg, #FBF0E4 0%, #FFF9EF 55%, #F7E5D8 100%);
 }
 
 html.dark[data-ui-theme="tet_2027"] .auth-hero {
     background:
-        radial-gradient(ellipse 68% 48% at 15% 10%, rgba(184, 32, 37, 0.3) 0%, transparent 65%),
-        radial-gradient(ellipse 55% 42% at 90% 90%, rgba(217, 174, 85, 0.16) 0%, transparent 65%),
-        var(--bg-subtle);
+        radial-gradient(ellipse 68% 48% at 15% 10%, rgba(184, 32, 37, 0.44) 0%, transparent 65%),
+        radial-gradient(ellipse 55% 42% at 90% 90%, rgba(217, 174, 85, 0.2) 0%, transparent 65%),
+        linear-gradient(180deg, #3D0D16 0%, #2B0910 55%, #1F060C 100%);
 }
 
 /* =============================================================================
-   TẾT 2027 WALLBOARD TV TREATMENT (Zero Extra Flow Height -> 1080p Zero-Scroll)
+   TẾT 2027 WALLBOARD TV REDESIGN — XUÂN CƯƠNG · XUÂN ĐINH MÙI 2027
+   Reference-matched: Wine-Red Gold Header -> Calligraphy Banner + 3D Golden Goat
+   Mascot + Canvas Fireworks -> Smoky Dark Wine-Obsidian Glass Cards & Vivid Charts
+   over Luminous Crimson Lacquer Canvas + Đông Sơn Drum + Blossoms + Canvas Petals
    ============================================================================= */
+
+/* 1. Balanced Velvet Imperial Crimson Wallboard Backdrop (Warm Festive Red, Zero Glare for 24/7 TV) */
+html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .storage-charts-fullscreen {
+    background:
+        radial-gradient(ellipse 68% 36% at 50% 8%, rgba(196, 38, 46, 0.36) 0%, transparent 66%),
+        radial-gradient(ellipse 50% 34% at 4% 12%, rgba(235, 184, 82, 0.2) 0%, transparent 62%),
+        radial-gradient(ellipse 50% 34% at 96% 12%, rgba(235, 184, 82, 0.22) 0%, transparent 62%),
+        radial-gradient(ellipse 64% 40% at 50% 56%, rgba(168, 24, 34, 0.2) 0%, transparent 68%),
+        radial-gradient(ellipse 66% 36% at 50% 100%, rgba(217, 158, 62, 0.22) 0%, transparent 64%),
+        linear-gradient(180deg, #88141E 0%, #961822 22%, #7D121B 56%, #610D15 100%) !important;
+    color: #FFF9EF;
+
+    --text-primary: #FFF9EF;
+    --text-secondary: #FFEBD0;
+    --text-muted: #DFBCA8;
+    --bg-subtle: rgba(18, 2, 7, 0.56);
+    --border-default: rgba(245, 201, 83, 0.36);
+    --border-medium: rgba(245, 201, 83, 0.52);
+
+    --status-online: #34d399;
+    --status-online-ink: #6ee7b7;
+    --status-online-bg: rgba(16, 185, 129, 0.16);
+    --status-online-border: rgba(52, 211, 153, 0.42);
+    --status-info: #60a5fa;
+    --status-info-ink: #93c5fd;
+    --status-info-bg: rgba(59, 130, 246, 0.18);
+    --status-info-border: rgba(96, 165, 250, 0.42);
+    --status-warning: #fbbf24;
+    --status-warning-ink: #fde68a;
+    --status-warning-bg: rgba(245, 158, 11, 0.18);
+    --status-warning-border: rgba(251, 191, 36, 0.42);
+    --status-error: #fb7185;
+    --status-error-ink: #fda4af;
+    --status-error-bg: rgba(244, 63, 94, 0.2);
+    --status-error-border: rgba(251, 113, 133, 0.45);
+    --status-neutral-ink: #FFEBD0;
+    --status-neutral-bg: rgba(255, 224, 160, 0.12);
+    --status-neutral-border: rgba(245, 201, 83, 0.34);
+}
+
+/* 2. Top Wine-Red Metallic Gold-Trimmed Header Bar (ABOVE Banner, Unobstructed z-index) */
 html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .storage-charts-fullscreen #wallboardHeaderBar {
-    border-top: 2.5px solid #D9AE55;
-    background: linear-gradient(90deg, #FDF2DF 0%, #FFF9EF 50%, #FDF2DF 100%) !important;
-}
-
-html.dark[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .storage-charts-fullscreen #wallboardHeaderBar {
-    border-top: 2.5px solid #D9AE55;
-    background: linear-gradient(90deg, #2D0C14 0%, #200910 50%, #320E17 100%) !important;
-}
-
-html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .storage-charts-fullscreen .wb-hud-strip {
-    background: linear-gradient(180deg, #F8E8CC 0%, #FFF9EF 100%);
-    border-bottom: 2px solid rgba(217, 174, 85, 0.62);
-}
-
-html.dark[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .storage-charts-fullscreen .wb-hud-strip {
+    position: relative;
+    z-index: 10005 !important;
     background:
-        radial-gradient(ellipse 80% 130% at 50% -20%, rgba(217, 174, 85, 0.2) 0%, transparent 65%),
-        linear-gradient(180deg, #1E080F 0%, #2A0C15 100%);
-    border-bottom: 2px solid rgba(217, 174, 85, 0.48);
-    box-shadow: 0 10px 28px rgba(10, 2, 5, 0.65);
+        linear-gradient(90deg, rgba(68, 10, 17, 0.95) 0%, rgba(94, 15, 24, 0.93) 48%, rgba(66, 10, 16, 0.95) 100%) !important;
+    border-bottom: 1.5px solid rgba(232, 190, 96, 0.62) !important;
+    box-shadow: 0 4px 18px rgba(34, 4, 8, 0.44), inset 0 1px 0 rgba(255, 232, 165, 0.22);
 }
 
-html.dark[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .storage-charts-fullscreen .wb-hud-pod {
-    background:
-        radial-gradient(circle at 0% 0%, rgba(217, 174, 85, 0.14) 0%, transparent 55%),
-        linear-gradient(155deg, #31101B 0%, #200911 100%);
-    border-color: rgba(217, 174, 85, 0.38);
+html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .storage-charts-fullscreen .wb-brand-logo-wrap {
+    border-color: #F5C953;
+    box-shadow: 0 0 0 1.5px rgba(255, 235, 165, 0.45), 0 0 14px rgba(245, 201, 83, 0.42);
 }
 
-html.dark[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .storage-charts-fullscreen .dash-zone-header {
-    background: linear-gradient(90deg, #2F0F1A 0%, #210A12 100%);
-    border-color: rgba(217, 174, 85, 0.36);
+html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .storage-charts-fullscreen .wb-brand-company {
+    color: #FFD966 !important;
+    text-shadow: 0 0 12px rgba(255, 217, 102, 0.38);
 }
 
-html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .storage-charts-fullscreen #wallboardTetPill {
-    display: inline-flex !important;
+html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .storage-charts-fullscreen .wb-brand-sep {
+    color: rgba(255, 217, 102, 0.75) !important;
 }
 
-/* When the full top Wallboard Tết Banner is active, hide the redundant mini pill so the enlarged heading breathes */
-html[data-ui-theme="tet_2027"][data-tet-wallboard="true"][data-tet-banner="true"] .storage-charts-fullscreen #wallboardTetPill {
-    display: none !important;
+html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .storage-charts-fullscreen .wb-brand-system {
+    color: #FFF9EF !important;
 }
 
-html[data-ui-theme="tet_2027"][data-tet-wallboard="true"][data-tet-banner="true"] .storage-charts-fullscreen #wallboardHeaderBar {
-    border-top: none !important;
+html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .storage-charts-fullscreen #storageBreakdownCount,
+html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .storage-charts-fullscreen #wallboardLiveThroughputPill,
+html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .storage-charts-fullscreen #wallboardClockBadge {
+    background-color: rgba(42, 4, 10, 0.78) !important;
+    border: 1px solid rgba(245, 201, 83, 0.46) !important;
+    color: #FFF9EF !important;
 }
 
-/* =============================================================================
-   WALLBOARD-ONLY TOP TẾT 2027 BANNER (Displayed inside Fullscreen Wallboard)
-   Matches editorial banner look with compact height + 1080p zero-scroll budget
-   ============================================================================= */
+html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .storage-charts-fullscreen #wallboardCamSummaryPill.badge-online {
+    background-color: rgba(164, 24, 34, 0.45) !important;
+    border: 1px solid rgba(255, 195, 110, 0.52) !important;
+    color: #FFF9EF !important;
+}
+
+/* 3. Wallboard Tết 2027 Open Calligraphy Hero Banner (Directly BELOW Header + 3D Golden Goat Mascot) */
 .wb-tet-banner {
     position: relative;
     display: none;
     align-items: center;
-    justify-content: space-between;
-    gap: 1.25rem;
-    padding: 0.34rem 1.25rem;
-    margin: 0.34rem 0.72rem 0.14rem;
-    border-radius: 10px;
+    justify-content: center;
+    min-height: 76px;
+    padding: 0.25rem clamp(11rem, 15vw, 18rem);
+    margin: 0;
     flex-shrink: 0;
-    background:
-        radial-gradient(circle at 16% 50%, rgba(217, 174, 85, 0.24) 0%, transparent 46%),
-        radial-gradient(circle at 86% 42%, rgba(245, 230, 189, 0.18) 0%, transparent 44%),
-        linear-gradient(100deg, #801C24 0%, #B82025 48%, #981B22 76%, #6B141B 100%);
-    border: 1.5px solid rgba(217, 174, 85, 0.88);
-    color: #FFF9EF;
-    box-shadow: 0 6px 20px -6px rgba(128, 28, 36, 0.42), inset 0 1px 0 rgba(245, 230, 189, 0.42);
-    overflow: hidden;
-    z-index: 3;
-}
-
-/* Pull greeting & countdown cleanly inward on desktop/TV so corner peach/apricot branches & lanterns never overlap text */
-@media (min-width: 900px) {
-    .wb-tet-banner {
-        padding-left: clamp(10.5rem, 13vw, 17.5rem) !important;
-        padding-right: clamp(11rem, 14vw, 18.5rem) !important;
-    }
-}
-
-@media (min-width: 1500px) {
-    .wb-tet-banner {
-        padding-left: clamp(13rem, 15.5vw, 20rem) !important;
-        padding-right: clamp(13.5rem, 16vw, 21rem) !important;
-    }
+    overflow: visible;
+    z-index: 6;
 }
 
 html[data-ui-theme="tet_2027"][data-tet-wallboard="true"][data-tet-banner="true"] .storage-charts-fullscreen .wb-tet-banner {
     display: flex;
 }
 
-.wb-tet-banner-lantern {
-    width: 32px;
-    height: 38px;
+.wb-tet-fireworks-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 1;
+}
+
+.wb-tet-banner-center {
+    position: relative;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 0.08rem;
+    max-width: 100%;
+}
+
+.wb-tet-headline-row {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.85rem;
+    flex-wrap: nowrap;
+}
+
+/* Golden Vietnamese Calligraphy with Animated Metallic Light Sheen */
+.wb-tet-calligraphy {
+    font-family: 'Dancing Script', 'Be Vietnam Pro', cursive;
+    font-size: clamp(2.1rem, 3.05vw, 3.15rem);
+    font-weight: 700;
+    line-height: 1.06;
+    letter-spacing: 0.01em;
+    background: linear-gradient(
+        102deg,
+        #D9941E 0%,
+        #FFE484 26%,
+        #FFFBEA 46%,
+        #FFD147 64%,
+        #E09A24 85%,
+        #FFE999 100%
+    );
+    background-size: 220% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 3px 10px rgba(48, 4, 9, 0.72)) drop-shadow(0 0 18px rgba(255, 208, 72, 0.34));
+    animation: tetGoldShimmer 5.2s ease-in-out infinite;
+    white-space: nowrap;
+    padding: 0 0.15rem;
+}
+
+@keyframes tetGoldShimmer {
+    0% { background-position: 100% 50%; }
+    50% { background-position: 0% 50%; }
+    100% { background-position: 100% 50%; }
+}
+
+/* Tilted Festive Crimson Ribbon Seal: "Tết 2027 / Đinh Mùi" (Reference Match) */
+.wb-tet-year-seal {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 0.2rem 0.78rem 0.22rem;
+    border-radius: 999px 18px 999px 18px;
+    background: linear-gradient(135deg, #D91E26 0%, #9E0D17 65%, #7C0811 100%);
+    border: 1.5px solid rgba(255, 217, 102, 0.85);
+    box-shadow: 0 4px 14px rgba(32, 2, 6, 0.55), inset 0 1px 0 rgba(255, 240, 180, 0.45);
+    transform: rotate(-4deg);
+    line-height: 1.08;
     flex-shrink: 0;
-    transform-origin: top center;
-    animation: tetLanternSwing 4s ease-in-out infinite;
-    filter: drop-shadow(0 2px 6px rgba(217, 174, 85, 0.45));
 }
 
-.wb-tet-banner .tet-banner-headline {
-    font-size: 1.0625rem;
-    line-height: 1.2;
+.wb-tet-seal-year {
+    font-family: 'Dancing Script', 'Be Vietnam Pro', cursive;
+    font-size: 1.18rem;
+    font-weight: 700;
+    color: #FFE999;
+    text-shadow: 0 1px 3px rgba(58, 4, 9, 0.65);
+    white-space: nowrap;
 }
 
-.wb-tet-banner .tet-banner-countdown {
-    padding: 0.22rem 0.8rem;
-    font-size: 0.84rem;
+.wb-tet-seal-zodiac {
+    font-family: var(--font-display);
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #FFF9EF;
 }
 
-/* Precision 1080p TV Zero-Scroll Vertical Compensator when Top Wallboard Tết Banner is active */
+.wb-tet-sub-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+}
+
+.wb-tet-subline {
+    font-family: var(--font-display);
+    font-size: clamp(0.86rem, 1.05vw, 1.06rem);
+    font-weight: 800;
+    font-style: italic;
+    color: #FFE89E;
+    letter-spacing: 0.02em;
+    text-shadow: 0 2px 6px rgba(48, 4, 9, 0.72);
+}
+
+.wb-tet-brand-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.08rem 0.58rem;
+    border-radius: 999px;
+    background: rgba(62, 6, 13, 0.76);
+    border: 1px solid rgba(255, 217, 102, 0.55);
+    color: #FFE58F;
+    font-family: var(--font-display);
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.wb-tet-countdown-pill {
+    display: none;
+}
+
+/* 3D Luxury Golden Goat Mascot Stage (Top-Right of Banner, Unobstructed & Animated) */
+.wb-tet-mascot-stage {
+    position: absolute;
+    right: clamp(11.5rem, 14.5vw, 18.5rem);
+    bottom: -4px;
+    width: clamp(92px, 6.8vw, 118px);
+    z-index: 8;
+    pointer-events: none;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+}
+
+.wb-tet-mascot-halo {
+    position: absolute;
+    inset: 10% 6% 6%;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255, 215, 92, 0.45) 0%, rgba(255, 180, 50, 0.14) 52%, transparent 74%);
+    filter: blur(6px);
+}
+
+.wb-tet-mascot-img {
+    position: relative;
+    width: 100%;
+    height: auto;
+    object-fit: contain;
+    filter: drop-shadow(0 6px 14px rgba(32, 3, 6, 0.62)) drop-shadow(0 0 12px rgba(255, 214, 92, 0.34));
+    transform-origin: bottom center;
+    animation: tetMascotBounce 3.8s ease-in-out infinite;
+}
+
+@keyframes tetMascotBounce {
+    0%, 100% { transform: translateY(0px) rotate(0deg); }
+    50% { transform: translateY(-4px) rotate(1.2deg); }
+}
+
+.tet-normal-banner-mascot {
+    height: 54px;
+    width: auto;
+    object-fit: contain;
+    filter: drop-shadow(0 3px 8px rgba(42, 4, 9, 0.45));
+    animation: tetMascotBounce 4.2s ease-in-out infinite;
+}
+
+.tet-banner-calligraphy-inline {
+    font-family: 'Dancing Script', 'Be Vietnam Pro', cursive;
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: #FFE89E;
+    text-shadow: 0 1px 4px rgba(58, 4, 9, 0.55);
+}
+
+/* 4. Smoky Dark Wine-Obsidian Translucent Glass Cards & HUD Pods (Wallboard ONLY — Reference Design) */
+html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .storage-charts-fullscreen .wb-hud-strip {
+    background: transparent !important;
+    border-bottom: none !important;
+    box-shadow: none !important;
+    position: relative;
+    z-index: 4;
+}
+
+html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .storage-charts-fullscreen .wb-hud-pod {
+    background:
+        radial-gradient(circle at 12% 0%, rgba(238, 196, 104, 0.12) 0%, transparent 54%),
+        linear-gradient(155deg, rgba(60, 10, 18, 0.84) 0%, rgba(36, 6, 12, 0.89) 100%) !important;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1px solid rgba(232, 190, 96, 0.48) !important;
+    box-shadow: 0 8px 22px rgba(30, 3, 7, 0.44), inset 0 1px 0 rgba(255, 232, 165, 0.2) !important;
+    color: #FFF9EF;
+}
+
+html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .storage-charts-fullscreen .wb-hud-pod .wb-hud-label,
+html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .storage-charts-fullscreen .wb-hud-pod .wb-hud-value,
+html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .storage-charts-fullscreen .wb-hud-pod .wb-hud-ring-num {
+    color: #FFF9EF;
+}
+
+html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .storage-charts-fullscreen .wb-hud-pod .wb-hud-foot,
+html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .storage-charts-fullscreen .wb-hud-pod .wb-hud-unit,
+html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .storage-charts-fullscreen .wb-hud-pod .wb-hdd-legend {
+    color: rgba(255, 238, 212, 0.82);
+}
+
+html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .storage-charts-fullscreen #dashboardNvrStorageGrid {
+    position: relative;
+    z-index: 4;
+}
+
+html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .storage-charts-fullscreen .dash-zone-header {
+    background: linear-gradient(90deg, rgba(72, 12, 21, 0.82) 0%, rgba(44, 7, 13, 0.78) 100%) !important;
+    border: 1px solid rgba(232, 190, 96, 0.42) !important;
+    box-shadow: 0 4px 14px rgba(30, 3, 7, 0.36), inset 0 1px 0 rgba(255, 232, 165, 0.16);
+    color: #FFF9EF;
+}
+
+html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .storage-charts-fullscreen .dash-zone-title {
+    color: #FFF9EF !important;
+}
+
+html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .storage-charts-fullscreen .dash-zone-legend {
+    color: rgba(255, 238, 212, 0.88);
+}
+
+html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .storage-charts-fullscreen .nvr-storage-card,
+html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .storage-charts-fullscreen .nvr-camonly-card {
+    background:
+        radial-gradient(ellipse 80% 34% at 50% 0%, rgba(238, 196, 104, 0.09) 0%, transparent 65%),
+        linear-gradient(160deg, rgba(56, 10, 17, 0.85) 0%, rgba(33, 6, 11, 0.9) 100%) !important;
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    border: 1px solid rgba(232, 190, 96, 0.46) !important;
+    border-radius: 12px !important;
+    box-shadow: 0 8px 22px rgba(28, 3, 7, 0.42), inset 0 1px 0 rgba(255, 232, 165, 0.19) !important;
+    color: #FFF9EF;
+    transition: border-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .storage-charts-fullscreen .nvr-storage-card:hover,
+html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .storage-charts-fullscreen .nvr-camonly-card:hover {
+    border-color: rgba(255, 224, 122, 0.82) !important;
+    box-shadow: 0 10px 26px rgba(18, 2, 5, 0.56), 0 0 16px rgba(245, 201, 83, 0.18), inset 0 1px 0 rgba(255, 238, 178, 0.3) !important;
+}
+
+html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .storage-charts-fullscreen .nvr-storage-card-header {
+    border-bottom-color: rgba(245, 201, 83, 0.2) !important;
+}
+
+html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .storage-charts-fullscreen .nvr-card-title,
+html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .storage-charts-fullscreen .nvr-camonly-title,
+html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .storage-charts-fullscreen .nvr-metric-val,
+html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .storage-charts-fullscreen .nvr-donut-pct {
+    color: #FFF9EF;
+}
+
+html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .storage-charts-fullscreen .nvr-metric-label,
+html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .storage-charts-fullscreen .nvr-donut-pct-label,
+html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .storage-charts-fullscreen .nvr-donut-time,
+html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .storage-charts-fullscreen .nvr-tot-val,
+html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .storage-charts-fullscreen .nvr-trend-title,
+html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .storage-charts-fullscreen .nvr-camonly-tv-den {
+    color: rgba(255, 235, 205, 0.78);
+}
+
+html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .storage-charts-fullscreen .nvr-free-box,
+html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .storage-charts-fullscreen .nvr-metric-box,
+html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .storage-charts-fullscreen .nvr-runway-bar,
+html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .storage-charts-fullscreen .nvr-wb-cam-row,
+html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .storage-charts-fullscreen .nvr-trend-span-pill,
+html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .storage-charts-fullscreen .nvr-fault-strip {
+    background-color: rgba(18, 2, 7, 0.56) !important;
+    border-color: rgba(245, 201, 83, 0.24) !important;
+    color: #FFF9EF;
+}
+
+html[data-ui-theme="tet_2027"][data-tet-wallboard="true"] .storage-charts-fullscreen #wallboardTetPill {
+    display: inline-flex !important;
+}
+
+html[data-ui-theme="tet_2027"][data-tet-wallboard="true"][data-tet-banner="true"] .storage-charts-fullscreen #wallboardTetPill {
+    display: none !important;
+}
+
+/* 5. Precision 1080p 55-inch TV Zero-Scroll Vertical Compensator + Wide Side Margin for Couplets */
 @media (min-width: 1500px) {
     html[data-ui-theme="tet_2027"][data-tet-wallboard="true"][data-tet-banner="true"] .storage-charts-fullscreen #wallboardHeaderBar {
-        padding: 0.16rem 0.95rem !important;
+        padding: 0.16rem 1.05rem !important;
     }
     html[data-ui-theme="tet_2027"][data-tet-wallboard="true"][data-tet-banner="true"] .storage-charts-fullscreen .wb-brand-logo-wrap {
-        width: 40px !important;
-        height: 40px !important;
+        width: 36px !important;
+        height: 36px !important;
+    }
+    html[data-ui-theme="tet_2027"][data-tet-wallboard="true"][data-tet-banner="true"] .storage-charts-fullscreen .wb-brand-title {
+        font-size: 1.24rem !important;
+    }
+    html[data-ui-theme="tet_2027"][data-tet-wallboard="true"][data-tet-banner="true"] .storage-charts-fullscreen .wb-tet-banner {
+        min-height: 76px;
+        padding-top: 0.2rem;
+        padding-bottom: 0.16rem;
     }
     html[data-ui-theme="tet_2027"][data-tet-wallboard="true"][data-tet-banner="true"] .storage-charts-fullscreen .wb-hud-strip {
-        padding: 0.24rem 0.95rem 0.26rem !important;
-        gap: 0.6rem !important;
+        padding: 0.22rem 1rem 0.24rem !important;
+        gap: 0.58rem !important;
     }
     html[data-ui-theme="tet_2027"][data-tet-wallboard="true"][data-tet-banner="true"] .storage-charts-fullscreen .wb-hud-pod {
-        padding: 0.32rem 0.82rem !important;
+        padding: 0.3rem 0.78rem !important;
     }
     html[data-ui-theme="tet_2027"][data-tet-wallboard="true"][data-tet-banner="true"] .storage-charts-fullscreen .wb-hud-gauge,
     html[data-ui-theme="tet_2027"][data-tet-wallboard="true"][data-tet-banner="true"] .storage-charts-fullscreen .wb-hud-svg {
-        width: 58px !important;
-        height: 58px !important;
+        width: 56px !important;
+        height: 56px !important;
+    }
+    html[data-ui-theme="tet_2027"][data-tet-wallboard="true"][data-tet-banner="true"] .storage-charts-fullscreen .wb-hud-value {
+        font-size: 1.66rem !important;
+    }
+    html[data-ui-theme="tet_2027"][data-tet-wallboard="true"][data-tet-banner="true"] .storage-charts-fullscreen .wb-hud-value-compact {
+        font-size: 1.36rem !important;
     }
     html[data-ui-theme="tet_2027"][data-tet-wallboard="true"][data-tet-banner="true"] .storage-charts-fullscreen .dash-fleet-workspace {
-        padding: 0.36rem 0.85rem !important;
-        gap: 0.36rem !important;
-    }
-    html[data-ui-theme="tet_2027"][data-tet-wallboard="true"][data-tet-banner="true"] .storage-charts-fullscreen .dash-fleet-zone {
+        padding: 0.28rem 1rem 0.35rem !important;
         gap: 0.32rem !important;
     }
+    html[data-ui-theme="tet_2027"][data-tet-wallboard="true"][data-tet-banner="true"] .storage-charts-fullscreen .dash-fleet-zone {
+        gap: 0.28rem !important;
+    }
     html[data-ui-theme="tet_2027"][data-tet-wallboard="true"][data-tet-banner="true"] .storage-charts-fullscreen .dash-zone-header {
-        padding: 0.22rem 0.85rem !important;
+        padding: 0.18rem 0.8rem !important;
+    }
+    html[data-ui-theme="tet_2027"][data-tet-wallboard="true"][data-tet-banner="true"] .storage-charts-fullscreen .dash-zone-title {
+        font-size: 1.32rem !important;
     }
     html[data-ui-theme="tet_2027"][data-tet-wallboard="true"][data-tet-banner="true"] .storage-charts-fullscreen .nvr-storage-card {
-        padding: 0.34rem 0.74rem !important;
-        gap: 0.2rem !important;
+        padding: 0.3rem 0.7rem !important;
+        gap: 0.18rem !important;
     }
     html[data-ui-theme="tet_2027"][data-tet-wallboard="true"][data-tet-banner="true"] .storage-charts-fullscreen .nvr-storage-donut-wrap {
-        width: 90px !important;
-        height: 90px !important;
+        width: 86px !important;
+        height: 86px !important;
     }
     html[data-ui-theme="tet_2027"][data-tet-wallboard="true"][data-tet-banner="true"] .storage-charts-fullscreen .nvr-trend-canvas-wrap {
-        height: 44px !important;
+        height: 40px !important;
     }
     html[data-ui-theme="tet_2027"][data-tet-wallboard="true"][data-tet-banner="true"] .storage-charts-fullscreen .nvr-camonly-card {
-        padding: 0.34rem 0.68rem !important;
-        gap: 0.2rem !important;
+        padding: 0.3rem 0.64rem !important;
+        gap: 0.16rem !important;
     }
     html[data-ui-theme="tet_2027"][data-tet-wallboard="true"][data-tet-banner="true"] .storage-charts-fullscreen .nvr-camonly-tv-num {
-        font-size: 1.6rem !important;
+        font-size: 1.52rem !important;
+    }
+}
+
+/* Frame wide Full HD / 2K / 4K Wallboard cards safely inward so left/right festive couplets never touch any card */
+@media (min-width: 1680px) {
+    html[data-ui-theme="tet_2027"][data-tet-wallboard="true"][data-tet-decor="true"] .storage-charts-fullscreen .wb-hud-strip,
+    html[data-ui-theme="tet_2027"][data-tet-wallboard="true"][data-tet-decor="true"] .storage-charts-fullscreen #dashboardNvrStorageGrid {
+        padding-left: 4rem !important;
+        padding-right: 4rem !important;
     }
 }
 
 @media (min-width: 1500px) and (max-height: 1015px) {
     html[data-ui-theme="tet_2027"][data-tet-wallboard="true"][data-tet-banner="true"] .storage-charts-fullscreen .wb-tet-banner {
-        padding-top: 0.26rem !important;
-        padding-bottom: 0.26rem !important;
-        margin: 0.24rem 0.72rem 0.08rem !important;
+        min-height: 66px;
+        padding-top: 0.12rem;
+        padding-bottom: 0.1rem;
     }
-    html[data-ui-theme="tet_2027"][data-tet-wallboard="true"][data-tet-banner="true"] .storage-charts-fullscreen .wb-tet-banner-lantern {
-        width: 28px;
-        height: 32px;
+    html[data-ui-theme="tet_2027"][data-tet-wallboard="true"][data-tet-banner="true"] .storage-charts-fullscreen .wb-tet-calligraphy {
+        font-size: 2.35rem;
+    }
+    html[data-ui-theme="tet_2027"][data-tet-wallboard="true"][data-tet-banner="true"] .storage-charts-fullscreen .wb-tet-mascot-stage {
+        width: 96px;
+        bottom: -3px;
     }
     html[data-ui-theme="tet_2027"][data-tet-wallboard="true"][data-tet-banner="true"] .storage-charts-fullscreen .nvr-storage-donut-wrap {
-        width: 82px !important;
-        height: 82px !important;
+        width: 78px !important;
+        height: 78px !important;
     }
     html[data-ui-theme="tet_2027"][data-tet-wallboard="true"][data-tet-banner="true"] .storage-charts-fullscreen .nvr-trend-canvas-wrap {
-        height: 38px !important;
+        height: 35px !important;
     }
     html[data-ui-theme="tet_2027"][data-tet-wallboard="true"][data-tet-banner="true"] .storage-charts-fullscreen .nvr-storage-card {
-        padding: 0.28rem 0.68rem !important;
-        gap: 0.16rem !important;
+        padding: 0.24rem 0.64rem !important;
+        gap: 0.14rem !important;
+    }
+}
+
+@media (max-width: 1100px) {
+    .wb-tet-banner {
+        padding: 0.45rem 1rem !important;
+    }
+    .wb-tet-mascot-stage {
+        position: static;
+        width: 82px;
+        margin-left: 0.5rem;
+    }
+    .wb-tet-calligraphy {
+        font-size: 1.75rem;
     }
 }
 
@@ -3093,8 +3156,7 @@ html.dark .wb-tet-pill {
 }
 
 /* =============================================================================
-   EDITORIAL TẾT HERO BANNER — CLOUD/WAVE MOTIF, LANTERN & MICRO-FIREWORKS
-   Compact height (~68px), auto-hidden in Fullscreen TV Wallboard
+   EDITORIAL TẾT HERO BANNER — NORMAL VIEW (Compact, with Mascot & Fireworks)
    ============================================================================= */
 .tet-greeting-banner {
     position: relative;
@@ -3102,7 +3164,7 @@ html.dark .wb-tet-pill {
     align-items: center;
     justify-content: space-between;
     gap: 0.9rem;
-    padding: 0.72rem 1.25rem;
+    padding: 0.65rem 1.25rem;
     margin-bottom: 1.125rem;
     border-radius: 12px;
     background:
@@ -3201,55 +3263,6 @@ body.storage-wallboard-active .tet-greeting-banner {
     box-shadow: 0 2px 10px rgba(217, 174, 85, 0.2);
 }
 
-/* Delicate Micro-Firework Starbursts inside Banner (GPU transform/opacity only) */
-.tet-firework-burst {
-    position: absolute;
-    width: 44px;
-    height: 44px;
-    pointer-events: none;
-    border-radius: 50%;
-    background:
-        radial-gradient(circle, #FFF9EF 0%, #F5E6BD 18%, rgba(217, 174, 85, 0) 48%),
-        repeating-conic-gradient(from 0deg, rgba(245, 230, 189, 0.85) 0deg 6deg, transparent 6deg 30deg);
-    -webkit-mask-image: radial-gradient(circle, transparent 14%, #000 32%, transparent 72%);
-    mask-image: radial-gradient(circle, transparent 14%, #000 32%, transparent 72%);
-    opacity: 0;
-    animation: tetFireworkBurst 4.4s ease-out infinite;
-}
-
-.tet-firework-burst.fw-1 {
-    top: -6px;
-    left: 44%;
-    animation-delay: 0.4s;
-}
-
-.tet-firework-burst.fw-2 {
-    bottom: -8px;
-    right: 22%;
-    width: 36px;
-    height: 36px;
-    animation-delay: 2.3s;
-}
-
-@keyframes tetFireworkBurst {
-    0% {
-        transform: scale(0.18) rotate(0deg);
-        opacity: 0;
-    }
-    16% {
-        transform: scale(0.95) rotate(12deg);
-        opacity: 0.78;
-    }
-    42% {
-        transform: scale(1.22) rotate(22deg);
-        opacity: 0;
-    }
-    100% {
-        transform: scale(1.22) rotate(22deg);
-        opacity: 0;
-    }
-}
-
 /* =============================================================================
    FESTIVE TẾT FOOTER — GOLDEN FILIGREE BORDER, BLOSSOMS & NEW YEAR GREETING
    Auto-hidden in Fullscreen TV Wallboard
@@ -3261,15 +3274,15 @@ body.storage-wallboard-active .tet-greeting-banner {
     border-radius: 10px;
     position: relative;
     overflow: hidden;
-    background: linear-gradient(90deg, rgba(255, 249, 239, 0.92) 0%, #FFFFFF 50%, rgba(255, 249, 239, 0.92) 100%);
-    border: 1px solid rgba(217, 174, 85, 0.5);
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-default);
     border-top: 2px solid #D9AE55;
-    box-shadow: 0 2px 10px rgba(128, 28, 36, 0.05);
+    box-shadow: var(--shadow-sm);
 }
 
 html.dark .tet-app-footer {
-    background: linear-gradient(90deg, rgba(35, 12, 19, 0.95) 0%, rgba(45, 16, 25, 0.95) 50%, rgba(35, 12, 19, 0.95) 100%);
-    border-color: rgba(217, 174, 85, 0.36);
+    background-color: var(--bg-surface);
+    border-color: var(--border-default);
     border-top-color: #D9AE55;
 }
 
@@ -3282,9 +3295,40 @@ body.storage-wallboard-active .tet-app-footer {
 }
 
 /* =============================================================================
-   CURATED TẾT 2027 ILLUSTRATED DECORATION LAYER (pointer-events: none)
-   Top-Left Cành Đào · Top-Right Cành Mai & Đèn Lồng · Bottom-Right Lì Xì & Bánh Chưng
+   MODULAR TẾT BACKGROUND (TRỐNG ĐỒNG) & DECORATION LAYERS (pointer-events: none)
    ============================================================================= */
+.tet-bg-layer {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 10000;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
+html[data-ui-theme="tet_2027"][data-tet-decor="true"] body.storage-wallboard-active .tet-bg-layer {
+    display: flex;
+}
+
+html[data-ui-theme="tet_2027"][data-tet-wallboard="false"] body.storage-wallboard-active .tet-bg-layer {
+    display: none !important;
+}
+
+.tet-trong-dong-svg {
+    width: min(86vh, 86vw);
+    height: min(86vh, 86vw);
+    opacity: 0.12;
+    mix-blend-mode: screen;
+    animation: tetDrumRotate 140s linear infinite;
+}
+
+@keyframes tetDrumRotate {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
 .tet-decor-layer {
     position: fixed;
     inset: 0;
@@ -3302,30 +3346,70 @@ html[data-ui-theme="tet_2027"][data-tet-wallboard="false"] body.storage-wallboar
     display: none !important;
 }
 
-/* 1. Top-Left Refined Peach Blossom Branch (Cành Hoa Đào Hồng) */
+/* 1. Top-Left Lush Pink Peach Blossom Branch (Cành Hoa Đào) */
 .tet-corner-branch-left {
     position: absolute;
     top: -4px;
-    left: -6px;
-    width: 212px;
-    height: 156px;
+    left: -8px;
+    width: 240px;
+    height: 165px;
     transform-origin: top left;
     animation: tetBranchSway 7.2s ease-in-out infinite;
-    filter: drop-shadow(0 4px 10px rgba(128, 28, 36, 0.16));
-    opacity: 0.92;
+    filter: drop-shadow(0 6px 14px rgba(42, 4, 9, 0.35));
+    opacity: 0.96;
 }
 
-/* 3. Top-Right Golden Apricot Branch + Swinging Red Lanterns (Cành Hoa Mai & Đèn Lồng Đỏ) */
+/* 2. Top-Right Lush Golden Apricot Branch + Diamond "Tết" Charm (Cành Hoa Mai) */
 .tet-corner-branch-right {
     position: absolute;
     top: -4px;
-    right: -6px;
-    width: 222px;
-    height: 176px;
+    right: -8px;
+    width: 248px;
+    height: 172px;
     transform-origin: top right;
     animation: tetBranchSwayRight 7.8s ease-in-out infinite;
-    filter: drop-shadow(0 4px 12px rgba(128, 28, 36, 0.2));
-    opacity: 0.92;
+    filter: drop-shadow(0 6px 14px rgba(42, 4, 9, 0.38));
+    opacity: 0.96;
+}
+
+/* 3. Glowing Red & Gold Silk Lanterns (Left & Right Clusters) */
+.tet-lantern-cluster {
+    position: absolute;
+    pointer-events: none;
+    filter: drop-shadow(0 6px 16px rgba(255, 180, 48, 0.34));
+    display: none;
+}
+
+body.storage-wallboard-active .tet-lantern-cluster {
+    display: block;
+}
+
+.tet-lantern-left-1 {
+    top: 44px;
+    left: 168px;
+    width: 48px;
+    height: 80px;
+}
+
+.tet-lantern-left-2 {
+    top: 138px;
+    left: 6px;
+    width: 42px;
+    height: 70px;
+    display: none !important;
+}
+
+@media (min-width: 1680px) {
+    body.storage-wallboard-active .tet-lantern-left-2 {
+        display: block !important;
+    }
+}
+
+.tet-lantern-right-1 {
+    top: 44px;
+    right: 176px;
+    width: 46px;
+    height: 76px;
 }
 
 .tet-lantern-swing {
@@ -3338,16 +3422,103 @@ html[data-ui-theme="tet_2027"][data-tet-wallboard="false"] body.storage-wallboar
     animation-delay: -1.8s;
 }
 
-/* 4. Bottom-Right Bao Lì Xì, Đồng Xu Vàng & Bánh Chưng Xanh Lá Dong */
+/* 4. Wide-TV Vertical Festive Couplets (Tết Đoàn Viên / Vạn Sự Như Ý — positioned lower beside Row 2 inside safe side margins) */
+.tet-side-couplet {
+    display: none;
+    position: absolute;
+    top: 66%;
+    transform: translateY(-50%);
+    flex-direction: column;
+    align-items: center;
+    z-index: 2;
+    filter: drop-shadow(0 8px 18px rgba(26, 2, 5, 0.55));
+}
+
+.tet-side-couplet-left {
+    left: 7px;
+}
+
+.tet-side-couplet-right {
+    right: 7px;
+}
+
+@media (min-width: 1680px) {
+    body.storage-wallboard-active .tet-side-couplet {
+        display: flex;
+    }
+}
+
+.tet-couplet-rod {
+    width: 44px;
+    height: 5.5px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #B87D14 0%, #FFE484 50%, #B87D14 100%);
+    border: 1px solid #801C24;
+}
+
+.tet-couplet-body {
+    width: 36px;
+    padding: 0.55rem 0.2rem;
+    background: linear-gradient(180deg, #B8141E 0%, #8C0A13 55%, #B8141E 100%);
+    border-left: 1.5px solid #F5C953;
+    border-right: 1.5px solid #F5C953;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.36rem;
+    font-family: 'Dancing Script', 'Be Vietnam Pro', cursive;
+    font-size: 1.1rem;
+    font-weight: 700;
+    line-height: 1.15;
+    color: #FFE89E;
+    text-shadow: 0 1px 4px rgba(48, 4, 8, 0.8);
+}
+
+.tet-couplet-tassel {
+    width: 4px;
+    height: 26px;
+    border-radius: 999px;
+    background: linear-gradient(180deg, #F5C953 0%, #D91E26 100%);
+}
+
+/* 5. Bottom-Left Bánh Chưng + Lì Xì + Thỏi Vàng & Bottom-Right Golden Clouds + Waves */
+.tet-corner-bottom-left {
+    position: absolute;
+    bottom: 0;
+    left: -6px;
+    width: 170px;
+    height: 102px;
+    filter: drop-shadow(0 6px 14px rgba(28, 3, 6, 0.42));
+    opacity: 0.92;
+    display: none;
+}
+
+body.storage-wallboard-active .tet-corner-bottom-left {
+    display: block;
+}
+
 .tet-corner-banhchung {
     position: absolute;
-    bottom: 8px;
-    right: 12px;
+    bottom: 0;
+    right: -4px;
     width: 162px;
-    height: 108px;
-    filter: drop-shadow(0 6px 14px rgba(128, 28, 36, 0.22));
+    height: 98px;
+    filter: drop-shadow(0 6px 14px rgba(28, 3, 6, 0.36));
     opacity: 0.92;
-    animation: tetBanhChungFloat 5.8s ease-in-out infinite;
+}
+
+.tet-bottom-wave-bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 22px;
+    display: none;
+    opacity: 0.72;
+}
+
+body.storage-wallboard-active .tet-bottom-wave-bar {
+    display: block;
 }
 
 .tet-lixi-float {
@@ -3360,60 +3531,70 @@ html[data-ui-theme="tet_2027"][data-tet-wallboard="false"] body.storage-wallboar
     animation: tetCoinGleam 3.6s ease-in-out infinite;
 }
 
-/* Compact corner scaling on 55-inch TV Wallboard so zero card, logo, or banner text is touched */
+/* Wallboard Precision Placement: Branches drape directly BELOW the 44px Header Bar (Zero Header or HUD Overlap!) */
 body.storage-wallboard-active .tet-corner-branch-left {
-    width: 118px;
-    height: 66px;
-    top: -5px;
+    top: 44px;
     left: -6px;
-    opacity: 0.86;
+    width: clamp(165px, 13.5vw, 240px);
+    height: clamp(78px, 5.4vw, 96px);
+    opacity: 0.96;
 }
 
 body.storage-wallboard-active .tet-corner-branch-right {
-    width: 156px;
-    height: 120px;
-    opacity: 0.86;
+    top: 44px;
+    right: -6px;
+    width: clamp(172px, 14vw, 248px);
+    height: clamp(80px, 5.6vw, 100px);
+    opacity: 0.96;
+}
+
+body.storage-wallboard-active .tet-corner-bottom-left {
+    width: 112px;
+    height: 68px;
+    opacity: 0.9;
 }
 
 body.storage-wallboard-active .tet-corner-banhchung {
-    width: 122px;
-    height: 82px;
-    bottom: 4px;
-    right: 8px;
-    opacity: 0.86;
+    width: 110px;
+    height: 66px;
+    opacity: 0.9;
+}
+
+@media (max-width: 1200px) {
+    .tet-lantern-left-1,
+    .tet-lantern-left-2,
+    .tet-lantern-right-1 {
+        display: none !important;
+    }
 }
 
 @media (max-width: 768px) {
     .tet-corner-branch-left,
     .tet-corner-branch-right {
-        width: 112px;
-        height: 86px;
+        width: 118px;
+        height: 84px;
     }
+    .tet-corner-bottom-left,
     .tet-corner-banhchung {
         width: 100px;
-        height: 68px;
-        bottom: 66px;
+        height: 62px;
+        bottom: 62px;
     }
 }
 
 @keyframes tetBranchSway {
     0%, 100% { transform: rotate(0deg); }
-    50% { transform: rotate(1.8deg); }
+    50% { transform: rotate(1.5deg); }
 }
 
 @keyframes tetBranchSwayRight {
     0%, 100% { transform: rotate(0deg); }
-    50% { transform: rotate(-1.8deg); }
+    50% { transform: rotate(-1.5deg); }
 }
 
 @keyframes tetLanternSwing {
-    0%, 100% { transform: rotate(-4.5deg); }
-    50% { transform: rotate(4.5deg); }
-}
-
-@keyframes tetBanhChungFloat {
-    0%, 100% { transform: translateY(0px); }
-    50% { transform: translateY(-4px); }
+    0%, 100% { transform: rotate(-4.2deg); }
+    50% { transform: rotate(4.2deg); }
 }
 
 @keyframes tetLixiBob {
@@ -3427,23 +3608,27 @@ body.storage-wallboard-active .tet-corner-banhchung {
 }
 
 /* =============================================================================
-   AMBIENT LAYER: GENTLE FALLING BLOSSOMS + SLOW GOLDEN LIGHT DUST PARTICLES
-   Pure GPU transform/opacity, zero pointer obstruction
+   CANVAS 2D FALLING PETALS LAYER (20–35 Smooth Petals, Zero Pointer Blocking)
    ============================================================================= */
-.tet-blossom-layer {
+.tet-petals-canvas {
     position: fixed;
     inset: 0;
+    width: 100vw;
+    height: 100vh;
     pointer-events: none;
     z-index: 10002;
-    overflow: hidden;
     display: none;
 }
 
-html[data-ui-theme="tet_2027"][data-tet-petals="true"] .tet-blossom-layer {
+html[data-ui-theme="tet_2027"][data-tet-petals="true"] .tet-petals-canvas {
     display: block;
 }
 
-html[data-ui-theme="tet_2027"][data-tet-wallboard="false"] body.storage-wallboard-active .tet-blossom-layer {
+html[data-ui-theme="tet_2027"][data-tet-wallboard="false"] body.storage-wallboard-active .tet-petals-canvas {
+    display: none !important;
+}
+
+.tet-blossom-layer {
     display: none !important;
 }
 

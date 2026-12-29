@@ -38,27 +38,29 @@
     <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/bold/style.css">
     <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
 
-    <!-- Vietnamese-Optimized Enterprise Typography: Be Vietnam Pro + Inter + JetBrains Mono -->
+    <!-- Vietnamese-Optimized Enterprise Typography: Be Vietnam Pro + Inter + JetBrains Mono + Dancing Script (Tết Calligraphy) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;600;700;800&family=Dancing+Script:wght@700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 
     <!-- Chart.js & SweetAlert2 -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
     <!-- Enterprise Design System Stylesheets -->
-    <link rel="stylesheet" href="/static/css/theme.css?v=59">
-    <link rel="stylesheet" href="/static/css/layout.css?v=59">
-    <link rel="stylesheet" href="/static/css/components.css?v=59">
-    <link rel="stylesheet" href="/static/css/dahua.css?v=59">
+    <link rel="stylesheet" href="/static/css/theme.css?v=64">
+    <link rel="stylesheet" href="/static/css/layout.css?v=64">
+    <link rel="stylesheet" href="/static/css/components.css?v=64">
+    <link rel="stylesheet" href="/static/css/dahua.css?v=64">
 </head>
 
 <body class="min-h-screen antialiased selection:bg-blue-100 selection:text-blue-900">
 
-    <!-- Optional Seasonal Decorations (Tết 2027: Peach & Apricot Branches, Red Lanterns, Lì Xì & Bánh Chưng) -->
+    <!-- Modular Seasonal Tết 2027 Layers (TetBackground, Decorations, Canvas FallingPetals — pointer-events: none) -->
+    <div id="tetBgLayer" class="tet-bg-layer" aria-hidden="true"></div>
     <div id="tetDecorLayer" class="tet-decor-layer" aria-hidden="true"></div>
-    <div id="tetBlossomLayer" class="tet-blossom-layer" aria-hidden="true"></div>
+    <canvas id="tetPetalsCanvas" class="tet-petals-canvas" aria-hidden="true"></canvas>
+    <div id="tetBlossomLayer" class="tet-blossom-layer hidden" aria-hidden="true"></div>
 
     <!-- Mount Point: Authentication Portal -->
     <div id="authViewMount"></div>
@@ -125,21 +127,21 @@
     <div id="modalsMount"></div>
 
     <!-- Modular JavaScript Modules in Proper Dependency Order -->
-    <script src="/static/js/config.js?v=59"></script>
-    <script src="/static/js/utils.js?v=59"></script>
-    <script src="/static/js/api.js?v=59"></script>
-    <script src="/static/js/router.js?v=59"></script>
-    <script src="/static/js/auth.js?v=59"></script>
-    <script src="/static/js/dashboard.js?v=59"></script>
-    <script src="/static/js/cameras.js?v=59"></script>
-    <script src="/static/js/camera_monitor.js?v=59"></script>
-    <script src="/static/js/nvrs.js?v=59"></script>
-    <script src="/static/js/shifts.js?v=59"></script>
-    <script src="/static/js/reports.js?v=59"></script>
-    <script src="/static/js/logs.js?v=59"></script>
-    <script src="/static/js/settings.js?v=59"></script>
-    <script src="/static/js/users.js?v=59"></script>
-    <script src="/static/js/app.js?v=59"></script>
+    <script src="/static/js/config.js?v=64"></script>
+    <script src="/static/js/utils.js?v=64"></script>
+    <script src="/static/js/api.js?v=64"></script>
+    <script src="/static/js/router.js?v=64"></script>
+    <script src="/static/js/auth.js?v=64"></script>
+    <script src="/static/js/dashboard.js?v=64"></script>
+    <script src="/static/js/cameras.js?v=64"></script>
+    <script src="/static/js/camera_monitor.js?v=64"></script>
+    <script src="/static/js/nvrs.js?v=64"></script>
+    <script src="/static/js/shifts.js?v=64"></script>
+    <script src="/static/js/reports.js?v=64"></script>
+    <script src="/static/js/logs.js?v=64"></script>
+    <script src="/static/js/settings.js?v=64"></script>
+    <script src="/static/js/users.js?v=64"></script>
+    <script src="/static/js/app.js?v=64"></script>
 </body>
 
 </html>

@@ -317,288 +317,741 @@ function _computeTet2027CountdownLabel() {
     return 'Xuân Đinh Mùi 2027 · Vạn Sự Như Ý';
 }
 
-/**
- * Reusable Tết Nguyên Đán Visual Component Factory
- * Palette: Đỏ Tết #B82025 · Đỏ Trầm #801C24 · Vàng Kim #D9AE55 · Vàng Nhạt #F5E6BD
- *          Kem Ấm #FFF9EF · Trắng #FFFFFF · Xanh Lá #456B4B
- * Lazily mounted only when tet_2027 is active (zero DOM/CPU cost in default theme).
- */
-const TetDecorations = {
-    blossomIcon(kind) {
-        if (kind === 'dao_full') {
-            return `<svg viewBox="0 0 36 36" fill="none">
-                <g transform="translate(18 18)">
-                    <ellipse cx="0" cy="-9" rx="5" ry="7.6" fill="#F7B2BD" stroke="#E07C8D" stroke-width="0.7"/>
-                    <ellipse cx="0" cy="-9" rx="5" ry="7.6" fill="#FCE0E5" stroke="#E07C8D" stroke-width="0.7" transform="rotate(72)"/>
-                    <ellipse cx="0" cy="-9" rx="5" ry="7.6" fill="#F7B2BD" stroke="#E07C8D" stroke-width="0.7" transform="rotate(144)"/>
-                    <ellipse cx="0" cy="-9" rx="5" ry="7.6" fill="#FCE0E5" stroke="#E07C8D" stroke-width="0.7" transform="rotate(216)"/>
-                    <ellipse cx="0" cy="-9" rx="5" ry="7.6" fill="#F7B2BD" stroke="#E07C8D" stroke-width="0.7" transform="rotate(288)"/>
-                    <circle r="3.2" fill="#D9AE55"/>
-                    <circle r="1.4" fill="#FFF9EF"/>
-                </g>
-            </svg>`;
-        }
-        if (kind === 'mai_full') {
-            return `<svg viewBox="0 0 36 36" fill="none">
-                <g transform="translate(18 18)">
-                    <ellipse cx="0" cy="-9" rx="5" ry="7.5" fill="#D9AE55" stroke="#B88A32" stroke-width="0.7"/>
-                    <ellipse cx="0" cy="-9" rx="5" ry="7.5" fill="#F5E6BD" stroke="#B88A32" stroke-width="0.7" transform="rotate(72)"/>
-                    <ellipse cx="0" cy="-9" rx="5" ry="7.5" fill="#D9AE55" stroke="#B88A32" stroke-width="0.7" transform="rotate(144)"/>
-                    <ellipse cx="0" cy="-9" rx="5" ry="7.5" fill="#F5E6BD" stroke="#B88A32" stroke-width="0.7" transform="rotate(216)"/>
-                    <ellipse cx="0" cy="-9" rx="5" ry="7.5" fill="#D9AE55" stroke="#B88A32" stroke-width="0.7" transform="rotate(288)"/>
-                    <circle r="3" fill="#B82025"/>
-                    <circle r="1.3" fill="#F5E6BD"/>
-                </g>
-            </svg>`;
-        }
-        if (kind === 'mai_petal') {
-            return `<svg viewBox="0 0 24 24" fill="none">
-                <path d="M12 2.5C16.5 5.6 19 11.4 15.6 18C14 20.8 10 20.8 8.4 18C5 11.4 7.5 5.6 12 2.5Z" fill="#F5E6BD" stroke="#D9AE55" stroke-width="0.9"/>
-            </svg>`;
-        }
-        return `<svg viewBox="0 0 24 24" fill="none">
-            <path d="M12 2.5C16.8 5.8 19.2 11.6 15.8 18.2C14.1 21 9.9 21 8.2 18.2C4.8 11.6 7.2 5.8 12 2.5Z" fill="#F7B2BD" stroke="#E07C8D" stroke-width="0.85"/>
+// =============================================================================
+// Modular Tết 2027 (Xuân Đinh Mùi) Component Architecture
+// Strictly decoupled from monitoring/polling logic; controlled by TET_THEME_ENABLED
+// Components:
+//   1. TetBackground            2. PeachBlossomDecoration   3. ApricotBlossomDecoration
+//   4. LanternDecoration        5. TetCloudDecoration       6. TetMascot
+//   7. TetGreetingBanner        8. FallingPetals (Canvas)   9. FireworksAnimation (Canvas)
+//   10. TetThemeProvider
+// =============================================================================
+
+const TetBackground = {
+    renderBronzeDrumSvg() {
+        return `
+        <svg class="tet-trong-dong-svg" viewBox="0 0 600 600" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <g stroke="#F5D378" opacity="0.65">
+                <circle cx="300" cy="300" r="286" stroke-width="1.4" stroke-dasharray="6 6"/>
+                <circle cx="300" cy="300" r="264" stroke-width="2"/>
+                <circle cx="300" cy="300" r="236" stroke-width="1.1"/>
+                <circle cx="300" cy="300" r="204" stroke-width="1.6" stroke-dasharray="10 8"/>
+                <circle cx="300" cy="300" r="168" stroke-width="1.2"/>
+                <circle cx="300" cy="300" r="128" stroke-width="1.8"/>
+                <circle cx="300" cy="300" r="92" stroke-width="1.2" stroke-dasharray="4 5"/>
+                <circle cx="300" cy="300" r="52" stroke-width="2" fill="rgba(217,174,85,0.08)"/>
+            </g>
+            <!-- 14-Ray Đông Sơn Sunburst -->
+            <g fill="#F5D378" opacity="0.48" transform="translate(300 300)">
+                ${Array.from({ length: 14 }, (_, i) => {
+                    const deg = (i * 360) / 14;
+                    return `<polygon points="0,-122 8,-54 -8,-54" transform="rotate(${deg.toFixed(1)})"/>`;
+                }).join('')}
+                <circle r="32" fill="rgba(245,211,120,0.22)" stroke="#F5D378" stroke-width="1.5"/>
+            </g>
         </svg>`;
     },
 
-    renderPeachBranchLeft() {
+    mount() {
+        const layer = document.getElementById('tetBgLayer');
+        if (!layer || layer.dataset.populated === 'true') return;
+        layer.dataset.populated = 'true';
+        layer.innerHTML = this.renderBronzeDrumSvg();
+    },
+};
+
+const PeachBlossomDecoration = {
+    _blossom(x, y, s, c1, c2) {
+        return `<g transform="translate(${x} ${y}) scale(${s})">
+            <ellipse cy="-9.5" rx="5.6" ry="8.2" fill="${c1}" stroke="#FFDAE3" stroke-width="0.6"/>
+            <ellipse cy="-9.5" rx="5.6" ry="8.2" fill="${c2}" stroke="#FFDAE3" stroke-width="0.6" transform="rotate(72)"/>
+            <ellipse cy="-9.5" rx="5.6" ry="8.2" fill="${c1}" stroke="#FFDAE3" stroke-width="0.6" transform="rotate(144)"/>
+            <ellipse cy="-9.5" rx="5.6" ry="8.2" fill="${c2}" stroke="#FFDAE3" stroke-width="0.6" transform="rotate(216)"/>
+            <ellipse cy="-9.5" rx="5.6" ry="8.2" fill="${c1}" stroke="#FFDAE3" stroke-width="0.6" transform="rotate(288)"/>
+            <circle r="3.6" fill="#FFD166"/>
+            <circle r="1.5" fill="#FFF9EF"/>
+        </g>`;
+    },
+
+    render() {
         return `
         <div class="tet-corner-branch-left">
-            <svg viewBox="0 0 240 180" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-full">
-                <!-- Refined Lacquer Wood Branch -->
-                <path d="M-8 14C34 26 76 42 126 50C160 56 190 48 220 32" stroke="#6B3429" stroke-width="6" stroke-linecap="round"/>
-                <path d="M46 28C72 58 92 90 116 120" stroke="#7A3E32" stroke-width="4.2" stroke-linecap="round"/>
-                <path d="M108 47C134 70 152 86 180 94" stroke="#7A3E32" stroke-width="3.2" stroke-linecap="round"/>
-                <path d="M18 22C24 58 22 92 10 128" stroke="#6B3429" stroke-width="3.8" stroke-linecap="round"/>
-                <!-- Heritage Jade Leaves (#456B4B) -->
-                <path d="M90 36C96 24 110 22 114 34C104 39 96 40 90 36Z" fill="#456B4B"/>
-                <path d="M158 48C168 38 180 40 180 52C170 55 162 53 158 48Z" fill="#5A8361"/>
-                <path d="M76 78C64 82 58 92 66 98C75 94 79 86 76 78Z" fill="#456B4B"/>
-                <path d="M138 78C148 72 158 76 156 86C146 88 140 84 138 78Z" fill="#5A8361"/>
-                <!-- Art-Directed Peach Blossoms (Hoa Đào Hồng Phai Nhụy Vàng Kim) -->
-                <g transform="translate(52 34) scale(0.94)">
-                    <ellipse cy="-9" rx="5.2" ry="7.8" fill="#F7B2BD"/><ellipse cy="-9" rx="5.2" ry="7.8" fill="#FCE0E5" transform="rotate(72)"/>
-                    <ellipse cy="-9" rx="5.2" ry="7.8" fill="#F7B2BD" transform="rotate(144)"/><ellipse cy="-9" rx="5.2" ry="7.8" fill="#FCE0E5" transform="rotate(216)"/>
-                    <ellipse cy="-9" rx="5.2" ry="7.8" fill="#F7B2BD" transform="rotate(288)"/><circle r="3.4" fill="#D9AE55"/><circle r="1.4" fill="#FFF9EF"/>
-                </g>
-                <g transform="translate(122 50) scale(1.08)">
-                    <ellipse cy="-9" rx="5.2" ry="7.8" fill="#EC8A9A"/><ellipse cy="-9" rx="5.2" ry="7.8" fill="#F7B2BD" transform="rotate(72)"/>
-                    <ellipse cy="-9" rx="5.2" ry="7.8" fill="#EC8A9A" transform="rotate(144)"/><ellipse cy="-9" rx="5.2" ry="7.8" fill="#F7B2BD" transform="rotate(216)"/>
-                    <ellipse cy="-9" rx="5.2" ry="7.8" fill="#EC8A9A" transform="rotate(288)"/><circle r="3.6" fill="#D9AE55"/><circle r="1.5" fill="#FFF9EF"/>
-                </g>
-                <g transform="translate(192 40) scale(0.86)">
-                    <ellipse cy="-9" rx="5.2" ry="7.8" fill="#FCE0E5"/><ellipse cy="-9" rx="5.2" ry="7.8" fill="#F7B2BD" transform="rotate(72)"/>
-                    <ellipse cy="-9" rx="5.2" ry="7.8" fill="#FCE0E5" transform="rotate(144)"/><ellipse cy="-9" rx="5.2" ry="7.8" fill="#F7B2BD" transform="rotate(216)"/>
-                    <ellipse cy="-9" rx="5.2" ry="7.8" fill="#FCE0E5" transform="rotate(288)"/><circle r="3.2" fill="#D9AE55"/>
-                </g>
-                <g transform="translate(94 94) scale(0.88)">
-                    <ellipse cy="-9" rx="5.2" ry="7.8" fill="#F7B2BD"/><ellipse cy="-9" rx="5.2" ry="7.8" fill="#FCE0E5" transform="rotate(72)"/>
-                    <ellipse cy="-9" rx="5.2" ry="7.8" fill="#F7B2BD" transform="rotate(144)"/><ellipse cy="-9" rx="5.2" ry="7.8" fill="#FCE0E5" transform="rotate(216)"/>
-                    <ellipse cy="-9" rx="5.2" ry="7.8" fill="#F7B2BD" transform="rotate(288)"/><circle r="3.2" fill="#D9AE55"/>
-                </g>
-                <g transform="translate(24 86) scale(0.8)">
-                    <ellipse cy="-9" rx="5.2" ry="7.8" fill="#EC8A9A"/><ellipse cy="-9" rx="5.2" ry="7.8" fill="#FCE0E5" transform="rotate(72)"/>
-                    <ellipse cy="-9" rx="5.2" ry="7.8" fill="#EC8A9A" transform="rotate(144)"/><ellipse cy="-9" rx="5.2" ry="7.8" fill="#FCE0E5" transform="rotate(216)"/>
-                    <ellipse cy="-9" rx="5.2" ry="7.8" fill="#EC8A9A" transform="rotate(288)"/><circle r="3" fill="#D9AE55"/>
-                </g>
-                <circle cx="220" cy="31" r="4.2" fill="#EC8A9A"/>
-                <circle cx="118" cy="122" r="4" fill="#F7B2BD"/>
-                <circle cx="12" cy="128" r="3.8" fill="#EC8A9A"/>
+            <svg viewBox="0 0 320 220" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-full">
+                <!-- Deep Lacquer Wood Boughs -->
+                <path d="M-12 18C44 30 98 48 164 58C214 66 254 54 294 34" stroke="#4D1A18" stroke-width="7.5" stroke-linecap="round"/>
+                <path d="M-12 18C44 30 98 48 164 58C214 66 254 54 294 34" stroke="#7A3228" stroke-width="3.5" stroke-linecap="round"/>
+                <path d="M56 34C92 72 118 112 148 148" stroke="#5B221D" stroke-width="5.2" stroke-linecap="round"/>
+                <path d="M138 55C172 84 198 106 238 114" stroke="#5B221D" stroke-width="4" stroke-linecap="round"/>
+                <path d="M24 26C30 74 28 120 12 168" stroke="#4D1A18" stroke-width="4.8" stroke-linecap="round"/>
+                <!-- Fresh Spring Jade Leaves -->
+                <path d="M108 42C116 28 134 25 138 40C126 46 116 47 108 42Z" fill="#456B4B"/>
+                <path d="M206 56C218 44 234 46 234 61C222 65 212 62 206 56Z" fill="#5E8F66"/>
+                <path d="M90 96C74 101 66 114 78 122C90 116 95 106 90 96Z" fill="#456B4B"/>
+                <path d="M174 96C188 88 202 93 198 106C185 109 178 104 174 96Z" fill="#5E8F66"/>
+                <path d="M36 110C48 106 56 116 48 126C38 124 34 118 36 110Z" fill="#456B4B"/>
+                <!-- Lush Blooming Pink Peach Blossoms (Hoa Đào Xuân) -->
+                ${this._blossom(36, 36, 1.15, '#FF8FA8', '#FFC2D1')}
+                ${this._blossom(96, 44, 1.28, '#FF6B91', '#FFB3C6')}
+                ${this._blossom(162, 58, 1.32, '#FF7D9E', '#FFC8D6')}
+                ${this._blossom(234, 52, 1.08, '#FFA3B8', '#FFD6E0')}
+                ${this._blossom(284, 38, 0.9, '#FF7D9E', '#FFC2D1')}
+                ${this._blossom(118, 108, 1.15, '#FF6B91', '#FFB3C6')}
+                ${this._blossom(146, 144, 0.92, '#FF8FA8', '#FFD6E0')}
+                ${this._blossom(208, 104, 1.02, '#FF7D9E', '#FFC2D1')}
+                ${this._blossom(46, 98, 1.06, '#FF6B91', '#FFC2D1')}
+                ${this._blossom(18, 148, 0.94, '#FF8FA8', '#FFD6E0')}
+                <!-- Tender Buds -->
+                <circle cx="298" cy="32" r="5" fill="#FF6B91"/>
+                <circle cx="242" cy="116" r="4.6" fill="#FF8FA8"/>
+                <circle cx="154" cy="156" r="4.5" fill="#FF6B91"/>
             </svg>
+        </div>
+        <!-- Wide-TV Wallboard Left Vertical Festive Couplet (Tết Đoàn Viên) -->
+        <div class="tet-side-couplet tet-side-couplet-left" aria-hidden="true">
+            <div class="tet-couplet-rod"></div>
+            <div class="tet-couplet-body">
+                <span>Tết</span>
+                <span>Đoàn</span>
+                <span>Viên</span>
+            </div>
+            <div class="tet-couplet-rod"></div>
+            <div class="tet-couplet-tassel"></div>
         </div>`;
     },
+};
 
-    renderApricotBranchRight() {
+const ApricotBlossomDecoration = {
+    _mai(x, y, s, c1, c2) {
+        return `<g transform="translate(${x} ${y}) scale(${s})">
+            <ellipse cy="-9" rx="5.4" ry="8" fill="${c1}" stroke="#FFF2B2" stroke-width="0.6"/>
+            <ellipse cy="-9" rx="5.4" ry="8" fill="${c2}" stroke="#FFF2B2" stroke-width="0.6" transform="rotate(72)"/>
+            <ellipse cy="-9" rx="5.4" ry="8" fill="${c1}" stroke="#FFF2B2" stroke-width="0.6" transform="rotate(144)"/>
+            <ellipse cy="-9" rx="5.4" ry="8" fill="${c2}" stroke="#FFF2B2" stroke-width="0.6" transform="rotate(216)"/>
+            <ellipse cy="-9" rx="5.4" ry="8" fill="${c1}" stroke="#FFF2B2" stroke-width="0.6" transform="rotate(288)"/>
+            <circle r="3.4" fill="#B82025"/>
+            <circle r="1.4" fill="#FFE885"/>
+        </g>`;
+    },
+
+    render() {
         return `
         <div class="tet-corner-branch-right">
-            <svg viewBox="0 0 250 195" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-full">
-                <!-- Refined Wood Branch -->
-                <path d="M258 14C214 28 168 42 114 48C78 52 48 44 22 30" stroke="#6B3429" stroke-width="6" stroke-linecap="round"/>
-                <path d="M196 28C176 58 158 84 138 104" stroke="#7A3E32" stroke-width="3.8" stroke-linecap="round"/>
-                <!-- Swinging Crimson Lantern 1 (Imperial #B82025 & #D9AE55) -->
-                <g transform="translate(182 32)">
-                    <g class="tet-lantern-swing">
-                        <line x1="0" y1="0" x2="0" y2="17" stroke="#D9AE55" stroke-width="2"/>
-                        <rect x="-12" y="17" width="24" height="5.5" rx="2" fill="#D9AE55"/>
-                        <ellipse cx="0" cy="45" rx="23" ry="25" fill="#B82025" stroke="#D9AE55" stroke-width="1.8"/>
-                        <ellipse cx="0" cy="45" rx="12" ry="24" fill="none" stroke="#D9AE55" stroke-width="1.1" opacity="0.8"/>
-                        <ellipse cx="0" cy="45" rx="4.5" ry="24" fill="none" stroke="#F5E6BD" stroke-width="0.9" opacity="0.72"/>
-                        <circle cx="0" cy="45" r="9.5" fill="#F5E6BD" stroke="#801C24" stroke-width="1.1"/>
-                        <text x="0" y="49" text-anchor="middle" font-size="10.2" font-weight="800" fill="#801C24" font-family="serif">Tết</text>
-                        <rect x="-10" y="68" width="20" height="5" rx="2" fill="#D9AE55"/>
-                        <line x1="0" y1="73" x2="0" y2="94" stroke="#B82025" stroke-width="3.2" stroke-linecap="round"/>
-                        <line x1="-4" y1="74" x2="-6" y2="90" stroke="#D9AE55" stroke-width="1.5" stroke-linecap="round"/>
-                        <line x1="4" y1="74" x2="6" y2="90" stroke="#D9AE55" stroke-width="1.5" stroke-linecap="round"/>
-                    </g>
-                </g>
-                <!-- Swinging Petite Lantern 2 -->
-                <g transform="translate(88 46)">
+            <svg viewBox="0 0 320 220" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-full">
+                <!-- Curved Golden Apricot Wood Bough -->
+                <path d="M332 18C276 32 222 48 156 58C108 66 68 54 32 34" stroke="#4D1A18" stroke-width="7.5" stroke-linecap="round"/>
+                <path d="M332 18C276 32 222 48 156 58C108 66 68 54 32 34" stroke="#7A3228" stroke-width="3.4" stroke-linecap="round"/>
+                <path d="M262 36C230 74 206 112 182 146" stroke="#5B221D" stroke-width="5" stroke-linecap="round"/>
+                <path d="M294 26C288 78 292 126 306 174" stroke="#4D1A18" stroke-width="4.6" stroke-linecap="round"/>
+                <!-- Jade Leaves -->
+                <path d="M210 42C200 28 184 26 180 40C192 46 202 47 210 42Z" fill="#456B4B"/>
+                <path d="M114 54C102 42 86 45 86 60C98 64 108 60 114 54Z" fill="#5E8F66"/>
+                <path d="M236 96C250 100 258 112 248 122C236 116 232 106 236 96Z" fill="#456B4B"/>
+                <!-- Golden Apricot Blossoms (Hoa Mai Vàng Rực Rỡ) -->
+                ${this._mai(282, 36, 1.18, '#FFD147', '#FFF0A6')}
+                ${this._mai(224, 44, 1.3, '#FFC125', '#FFE885')}
+                ${this._mai(156, 56, 1.24, '#FFD147', '#FFF0A6')}
+                ${this._mai(90, 50, 1.04, '#FFC125', '#FFE885')}
+                ${this._mai(42, 38, 0.88, '#FFD147', '#FFF0A6')}
+                ${this._mai(208, 102, 1.12, '#FFC125', '#FFE885')}
+                ${this._mai(262, 92, 1.08, '#FFD147', '#FFF0A6')}
+                ${this._mai(294, 146, 0.96, '#FFC125', '#FFE885')}
+                <!-- Hanging Crimson Diamond "Tết" Charm -->
+                <g transform="translate(268 106)">
                     <g class="tet-lantern-swing delayed">
-                        <line x1="0" y1="0" x2="0" y2="13" stroke="#D9AE55" stroke-width="1.6"/>
-                        <rect x="-8" y="13" width="16" height="4.2" rx="1.5" fill="#D9AE55"/>
-                        <ellipse cx="0" cy="33" rx="15" ry="17" fill="#801C24" stroke="#D9AE55" stroke-width="1.5"/>
-                        <ellipse cx="0" cy="33" rx="7.5" ry="16" fill="none" stroke="#F5E6BD" stroke-width="0.9" opacity="0.72"/>
-                        <rect x="-6.5" y="48" width="13" height="3.8" rx="1.5" fill="#D9AE55"/>
-                        <line x1="0" y1="52" x2="0" y2="68" stroke="#B82025" stroke-width="2.4" stroke-linecap="round"/>
-                        <line x1="0" y1="52" x2="0" y2="66" stroke="#F5E6BD" stroke-width="1" stroke-linecap="round"/>
+                        <line x1="0" y1="0" x2="0" y2="14" stroke="#FFD147" stroke-width="1.8"/>
+                        <polygon points="0,14 22,36 0,58 -22,36" fill="#C41922" stroke="#FFD147" stroke-width="2.2"/>
+                        <polygon points="0,20 16,36 0,52 -16,36" fill="none" stroke="#FFE885" stroke-width="1"/>
+                        <text x="0" y="40.5" text-anchor="middle" font-size="13.5" font-weight="800" fill="#FFE885" font-family="serif">Tết</text>
+                        <line x1="0" y1="58" x2="0" y2="76" stroke="#FFD147" stroke-width="2.2" stroke-linecap="round"/>
                     </g>
                 </g>
-                <!-- Golden Apricot Blossoms (Hoa Mai Vàng Kim #D9AE55 / #F5E6BD) -->
-                <g transform="translate(216 30) scale(0.94)">
-                    <ellipse cy="-8.5" rx="5" ry="7.4" fill="#D9AE55"/><ellipse cy="-8.5" rx="5" ry="7.4" fill="#F5E6BD" transform="rotate(72)"/>
-                    <ellipse cy="-8.5" rx="5" ry="7.4" fill="#D9AE55" transform="rotate(144)"/><ellipse cy="-8.5" rx="5" ry="7.4" fill="#F5E6BD" transform="rotate(216)"/>
-                    <ellipse cy="-8.5" rx="5" ry="7.4" fill="#D9AE55" transform="rotate(288)"/><circle r="3" fill="#B82025"/>
-                </g>
-                <g transform="translate(132 45) scale(1.04)">
-                    <ellipse cy="-8.5" rx="5" ry="7.4" fill="#D9AE55"/><ellipse cy="-8.5" rx="5" ry="7.4" fill="#F5E6BD" transform="rotate(72)"/>
-                    <ellipse cy="-8.5" rx="5" ry="7.4" fill="#D9AE55" transform="rotate(144)"/><ellipse cy="-8.5" rx="5" ry="7.4" fill="#F5E6BD" transform="rotate(216)"/>
-                    <ellipse cy="-8.5" rx="5" ry="7.4" fill="#D9AE55" transform="rotate(288)"/><circle r="3.2" fill="#801C24"/>
-                </g>
-                <g transform="translate(52 40) scale(0.84)">
-                    <ellipse cy="-8.5" rx="5" ry="7.4" fill="#F5E6BD"/><ellipse cy="-8.5" rx="5" ry="7.4" fill="#D9AE55" transform="rotate(72)"/>
-                    <ellipse cy="-8.5" rx="5" ry="7.4" fill="#F5E6BD" transform="rotate(144)"/><ellipse cy="-8.5" rx="5" ry="7.4" fill="#D9AE55" transform="rotate(216)"/>
-                    <ellipse cy="-8.5" rx="5" ry="7.4" fill="#F5E6BD" transform="rotate(288)"/><circle r="2.8" fill="#B82025"/>
-                </g>
-                <g transform="translate(148 92) scale(0.75)">
-                    <ellipse cy="-8.5" rx="5" ry="7.4" fill="#D9AE55"/><ellipse cy="-8.5" rx="5" ry="7.4" fill="#F5E6BD" transform="rotate(72)"/>
-                    <ellipse cy="-8.5" rx="5" ry="7.4" fill="#D9AE55" transform="rotate(144)"/><ellipse cy="-8.5" rx="5" ry="7.4" fill="#F5E6BD" transform="rotate(216)"/>
-                    <ellipse cy="-8.5" rx="5" ry="7.4" fill="#D9AE55" transform="rotate(288)"/><circle r="2.6" fill="#B82025"/>
-                </g>
-                <circle cx="22" cy="30" r="4.2" fill="#D9AE55"/>
+                <circle cx="30" cy="34" r="4.8" fill="#FFD147"/>
+                <circle cx="178" cy="150" r="4.6" fill="#FFC125"/>
             </svg>
+        </div>
+        <!-- Wide-TV Wallboard Right Vertical Festive Couplet (Vạn Sự Như Ý) -->
+        <div class="tet-side-couplet tet-side-couplet-right" aria-hidden="true">
+            <div class="tet-couplet-rod"></div>
+            <div class="tet-couplet-body">
+                <span>Vạn</span>
+                <span>Sự</span>
+                <span>Như</span>
+                <span>Ý</span>
+            </div>
+            <div class="tet-couplet-rod"></div>
+            <div class="tet-couplet-tassel"></div>
         </div>`;
     },
+};
 
-    renderBanhChungAndLixi() {
+const LanternDecoration = {
+    _lanternSvg(idSuffix, label, scale = 1, delayed = false) {
         return `
-        <div class="tet-corner-banhchung">
-            <svg viewBox="0 0 220 144" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-full">
-                <!-- Crimson-Gold Lacquer Tray -->
-                <ellipse cx="110" cy="126" rx="90" ry="11" fill="#801C24" opacity="0.4"/>
-                <ellipse cx="110" cy="122" rx="86" ry="10" fill="#801C24" stroke="#D9AE55" stroke-width="2"/>
+        <svg viewBox="0 0 88 148" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-full">
+            <defs>
+                <radialGradient id="tetLanternGlow_${idSuffix}" cx="50%" cy="46%" r="52%">
+                    <stop offset="0%" stop-color="#FFE07D"/>
+                    <stop offset="38%" stop-color="#E52B25"/>
+                    <stop offset="85%" stop-color="#9A0E18"/>
+                    <stop offset="100%" stop-color="#6B070E"/>
+                </radialGradient>
+            </defs>
+            <g transform="translate(44 4) scale(${scale})">
+                <g class="tet-lantern-swing ${delayed ? 'delayed' : ''}">
+                    <line x1="0" y1="0" x2="0" y2="20" stroke="#F5C953" stroke-width="2.4"/>
+                    <rect x="-15" y="20" width="30" height="7" rx="2.5" fill="#F5C953" stroke="#801C24" stroke-width="1"/>
+                    <!-- Soft Warm Lantern Halo -->
+                    <ellipse cx="0" cy="56" rx="34" ry="34" fill="rgba(255, 196, 61, 0.2)"/>
+                    <ellipse cx="0" cy="56" rx="28" ry="30" fill="url(#tetLanternGlow_${idSuffix})" stroke="#F5C953" stroke-width="2"/>
+                    <ellipse cx="0" cy="56" rx="16" ry="29" fill="none" stroke="#F5C953" stroke-width="1.2" opacity="0.82"/>
+                    <ellipse cx="0" cy="56" rx="6" ry="29" fill="none" stroke="#FFF2B2" stroke-width="0.9" opacity="0.65"/>
+                    ${label ? `
+                    <circle cx="0" cy="56" r="11.5" fill="#FFF2B2" stroke="#801C24" stroke-width="1.2"/>
+                    <text x="0" y="60.5" text-anchor="middle" font-size="11.5" font-weight="800" fill="#801C24" font-family="serif">${label}</text>
+                    ` : ''}
+                    <rect x="-13" y="84" width="26" height="6.5" rx="2" fill="#F5C953" stroke="#801C24" stroke-width="1"/>
+                    <circle cx="0" cy="94" r="3.5" fill="#F5C953"/>
+                    <line x1="0" y1="97" x2="0" y2="128" stroke="#D61F26" stroke-width="4" stroke-linecap="round"/>
+                    <line x1="-5" y1="98" x2="-8" y2="122" stroke="#F5C953" stroke-width="1.8" stroke-linecap="round"/>
+                    <line x1="5" y1="98" x2="8" y2="122" stroke="#F5C953" stroke-width="1.8" stroke-linecap="round"/>
+                </g>
+            </g>
+        </svg>`;
+    },
 
-                <!-- Floating Red Lucky Envelope (Bao Lì Xì 2027) -->
-                <g transform="translate(14 26) rotate(-13)">
+    render() {
+        return `
+        <div class="tet-lantern-cluster tet-lantern-left-1">${this._lanternSvg('l1', 'Phúc', 0.96, false)}</div>
+        <div class="tet-lantern-cluster tet-lantern-left-2">${this._lanternSvg('l2', '', 0.72, true)}</div>
+        <div class="tet-lantern-cluster tet-lantern-right-1">${this._lanternSvg('r1', 'Lộc', 0.88, true)}</div>`;
+    },
+};
+
+const TetCloudDecoration = {
+    render() {
+        return `
+        <!-- Bottom-Left: Bánh Chưng Xanh, Bao Lì Xì, Thỏi Vàng & Golden Clouds -->
+        <div class="tet-corner-bottom-left">
+            <svg viewBox="0 0 260 155" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-full">
+                <!-- Traditional Golden Clouds & Waves Base -->
+                <path d="M-10 148C14 122 52 118 76 134C96 116 134 118 152 138C172 126 204 132 220 152H-10Z" fill="#D99B2B" opacity="0.9"/>
+                <path d="M-10 154C16 132 54 128 80 142C102 128 136 130 156 146C180 136 212 142 232 158H-10Z" fill="#F5C953" stroke="#FFF2B2" stroke-width="1.4"/>
+                <!-- Bánh Chưng Xanh Lá Dong -->
+                <g transform="translate(82 34) rotate(7)">
+                    <rect x="0" y="0" width="64" height="64" rx="8" fill="#2E4E34" stroke="#1E3622" stroke-width="1.8"/>
+                    <rect x="4" y="4" width="56" height="56" rx="5" fill="#456B4B"/>
+                    <line x1="21" y1="2" x2="21" y2="62" stroke="#F5E6BD" stroke-width="2.8"/>
+                    <line x1="43" y1="2" x2="43" y2="62" stroke="#F5E6BD" stroke-width="2.8"/>
+                    <line x1="2" y1="21" x2="62" y2="21" stroke="#F5E6BD" stroke-width="2.8"/>
+                    <line x1="2" y1="43" x2="62" y2="43" stroke="#F5E6BD" stroke-width="2.8"/>
+                </g>
+                <!-- Floating Lucky Red Envelopes (Bao Lì Xì) -->
+                <g transform="translate(14 48) rotate(-14)">
                     <g class="tet-lixi-float">
-                        <rect x="0" y="0" width="48" height="72" rx="5.5" fill="#B82025" stroke="#D9AE55" stroke-width="2"/>
-                        <path d="M0 17Q24 31 48 17" fill="#801C24" stroke="#D9AE55" stroke-width="1.4"/>
-                        <circle cx="24" cy="41" r="11.5" fill="#F5E6BD" stroke="#D9AE55" stroke-width="1.3"/>
-                        <text x="24" y="44.5" text-anchor="middle" font-size="8.5" font-weight="800" fill="#801C24" font-family="sans-serif">2027</text>
+                        <rect x="0" y="0" width="46" height="68" rx="5.5" fill="#C41922" stroke="#FFD147" stroke-width="2"/>
+                        <path d="M0 16Q23 30 46 16" fill="#8E0E18" stroke="#FFD147" stroke-width="1.4"/>
+                        <circle cx="23" cy="39" r="11" fill="#FFF2B2" stroke="#D9AE55" stroke-width="1.3"/>
+                        <text x="23" y="42.5" text-anchor="middle" font-size="8.4" font-weight="800" fill="#8E0E18" font-family="sans-serif">2027</text>
                     </g>
                 </g>
-
-                <!-- Back Bánh Chưng Xanh Lá Dong (#456B4B) -->
-                <g transform="translate(70 18) rotate(8)">
-                    <rect x="0" y="0" width="74" height="74" rx="8" fill="#35553A" stroke="#263D2A" stroke-width="1.8"/>
-                    <rect x="4" y="4" width="66" height="66" rx="5" fill="#456B4B"/>
-                    <line x1="24" y1="2" x2="24" y2="72" stroke="#F5E6BD" stroke-width="2.8"/>
-                    <line x1="50" y1="2" x2="50" y2="72" stroke="#F5E6BD" stroke-width="2.8"/>
-                    <line x1="2" y1="24" x2="72" y2="24" stroke="#F5E6BD" stroke-width="2.8"/>
-                    <line x1="2" y1="50" x2="72" y2="50" stroke="#F5E6BD" stroke-width="2.8"/>
+                <g transform="translate(52 72) rotate(10)">
+                    <rect x="0" y="0" width="42" height="60" rx="5" fill="#B82025" stroke="#FFD147" stroke-width="1.8"/>
+                    <path d="M0 14Q21 26 42 14" fill="#801C24" stroke="#FFD147" stroke-width="1.3"/>
+                    <circle cx="21" cy="34" r="9" fill="#FFD147"/>
+                    <text x="21" y="37.5" text-anchor="middle" font-size="9" font-weight="800" fill="#801C24" font-family="serif">Tết</text>
                 </g>
-
-                <!-- Front Hero Bánh Chưng Xanh -->
-                <g transform="translate(48 42)">
-                    <rect x="0" y="0" width="78" height="76" rx="9" fill="#35553A" stroke="#263D2A" stroke-width="2"/>
-                    <rect x="4" y="4" width="70" height="68" rx="6" fill="#4E7A55"/>
-                    <path d="M4 4L74 72M74 4L4 72" stroke="#35553A" stroke-width="1.2" opacity="0.35"/>
-                    <line x1="26" y1="2" x2="26" y2="74" stroke="#F5E6BD" stroke-width="3.4"/>
-                    <line x1="52" y1="2" x2="52" y2="74" stroke="#F5E6BD" stroke-width="3.4"/>
-                    <line x1="2" y1="26" x2="76" y2="26" stroke="#F5E6BD" stroke-width="3.4"/>
-                    <line x1="2" y1="52" x2="76" y2="52" stroke="#F5E6BD" stroke-width="3.4"/>
-                    <polygon points="39,19 57,38 39,57 21,38" fill="#B82025" stroke="#D9AE55" stroke-width="1.8"/>
-                    <text x="39" y="42" text-anchor="middle" font-size="11.2" font-weight="800" fill="#F5E6BD" font-family="serif">TẾT</text>
+                <!-- Gleaming Gold Ingot (Thỏi Vàng) & Ancient Coin -->
+                <g class="tet-coin-gleam" transform="translate(108 92)">
+                    <path d="M8 22C10 8 44 8 46 22C54 22 58 26 52 36C44 44 10 44 2 36C-4 26 0 22 8 22Z" fill="#FFD147" stroke="#B87D14" stroke-width="1.6"/>
+                    <ellipse cx="27" cy="20" rx="14" ry="8" fill="#FFF2B2" stroke="#D99B2B" stroke-width="1.2"/>
                 </g>
-
-                <!-- Gleaming Golden Coins (Đồng Xu Vàng Cổ) -->
-                <g class="tet-coin-gleam" transform="translate(136 74)">
-                    <circle cx="24" cy="24" r="21" fill="#D9AE55" stroke="#801C24" stroke-width="1.6"/>
-                    <circle cx="24" cy="24" r="16.5" fill="none" stroke="#F5E6BD" stroke-width="1.2"/>
-                    <rect x="17.5" y="17.5" width="13" height="13" rx="1.5" fill="#801C24" stroke="#F5E6BD" stroke-width="1.1"/>
+                <g class="tet-coin-gleam" transform="translate(168 104)">
+                    <circle cx="17" cy="17" r="15" fill="#FFD147" stroke="#801C24" stroke-width="1.5"/>
+                    <circle cx="17" cy="17" r="11" fill="none" stroke="#FFF2B2" stroke-width="1.1"/>
+                    <rect x="12" y="12" width="10" height="10" rx="1" fill="#801C24"/>
                 </g>
-                <g class="tet-coin-gleam" transform="translate(166 90)">
-                    <circle cx="15" cy="15" r="14" fill="#F5E6BD" stroke="#B88A32" stroke-width="1.5"/>
-                    <circle cx="15" cy="15" r="10.5" fill="none" stroke="#D9AE55" stroke-width="1"/>
-                    <rect x="10.8" y="10.8" width="8.4" height="8.4" rx="1" fill="#B82025"/>
+            </svg>
+        </div>
+        <!-- Bottom-Right: Traditional Golden Clouds, Waves, Gold Ingots & Lì Xì -->
+        <div class="tet-corner-banhchung">
+            <svg viewBox="0 0 240 144" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-full">
+                <!-- Stylized Golden Clouds & Wave Corner -->
+                <path d="M30 142C48 118 82 116 106 132C126 112 164 114 184 130C202 116 228 118 248 134V148H30Z" fill="#D99B2B" opacity="0.9"/>
+                <path d="M18 148C44 128 84 126 108 140C132 122 172 124 194 138C212 126 232 128 248 140V152H18Z" fill="#F5C953" stroke="#FFF2B2" stroke-width="1.4"/>
+                <!-- Gold Sycee Ingots -->
+                <g class="tet-coin-gleam" transform="translate(96 82)">
+                    <path d="M8 22C10 8 44 8 46 22C54 22 58 26 52 36C44 44 10 44 2 36C-4 26 0 22 8 22Z" fill="#FFD147" stroke="#B87D14" stroke-width="1.6"/>
+                    <ellipse cx="27" cy="20" rx="14" ry="8" fill="#FFF2B2" stroke="#D99B2B" stroke-width="1.2"/>
                 </g>
-
-                <!-- Mini Peach Blossom Accent -->
-                <g transform="translate(132 114) scale(0.62)">
-                    <ellipse cy="-9" rx="5.2" ry="7.8" fill="#F7B2BD"/><ellipse cy="-9" rx="5.2" ry="7.8" fill="#FCE0E5" transform="rotate(72)"/>
-                    <ellipse cy="-9" rx="5.2" ry="7.8" fill="#F7B2BD" transform="rotate(144)"/><ellipse cy="-9" rx="5.2" ry="7.8" fill="#FCE0E5" transform="rotate(216)"/>
-                    <ellipse cy="-9" rx="5.2" ry="7.8" fill="#F7B2BD" transform="rotate(288)"/><circle r="3.4" fill="#D9AE55"/>
+                <!-- Floating Lucky Red Envelope -->
+                <g transform="translate(166 54) rotate(12)">
+                    <g class="tet-lixi-float">
+                        <rect x="0" y="0" width="44" height="64" rx="5" fill="#C41922" stroke="#FFD147" stroke-width="1.8"/>
+                        <path d="M0 15Q22 27 44 15" fill="#8E0E18" stroke="#FFD147" stroke-width="1.3"/>
+                        <circle cx="22" cy="36" r="10" fill="#FFF2B2" stroke="#D9AE55" stroke-width="1.2"/>
+                        <text x="22" y="39.5" text-anchor="middle" font-size="8.2" font-weight="800" fill="#8E0E18" font-family="sans-serif">2027</text>
+                    </g>
                 </g>
+                <!-- Golden Coin -->
+                <g class="tet-coin-gleam" transform="translate(54 96)">
+                    <circle cx="16" cy="16" r="14.5" fill="#FFD147" stroke="#801C24" stroke-width="1.5"/>
+                    <circle cx="16" cy="16" r="10.5" fill="none" stroke="#FFF2B2" stroke-width="1.1"/>
+                    <rect x="11.5" y="11.5" width="9" height="9" rx="1" fill="#801C24"/>
+                </g>
+            </svg>
+        </div>
+        <!-- Bottom Golden Stylized Wave Strip (Wallboard Floor Accent) -->
+        <div class="tet-bottom-wave-bar" aria-hidden="true">
+            <svg viewBox="0 0 1440 36" preserveAspectRatio="none" fill="none" class="w-full h-full">
+                <path d="M0 24Q60 8 120 24T240 24T360 24T480 24T600 24T720 24T840 24T960 24T1080 24T1200 24T1320 24T1440 24V36H0Z" fill="rgba(217, 174, 85, 0.22)"/>
+                <path d="M0 24Q60 8 120 24T240 24T360 24T480 24T600 24T720 24T840 24T960 24T1080 24T1200 24T1320 24T1440 24" stroke="rgba(255, 224, 130, 0.55)" stroke-width="1.4"/>
             </svg>
         </div>`;
     },
+};
 
+const TetMascot = {
+    assetUrl: '/static/img/tet-mascot-goat-2027.png',
+    sync() {
+        document.querySelectorAll('.tet-mascot-img').forEach((img) => {
+            if (!img.getAttribute('src')) {
+                img.setAttribute('src', this.assetUrl);
+            }
+        });
+    },
+};
+
+const TetGreetingBanner = {
+    sync(cfg) {
+        const greetingVal = (cfg && cfg.greeting_text) || DEFAULT_APPEARANCE_CFG.greeting_text;
+        const greetEl = document.getElementById('tetGreetingText');
+        if (greetEl) greetEl.textContent = greetingVal;
+        const wbGreetEl = document.getElementById('wallboardTetGreetingText');
+        if (wbGreetEl) {
+            wbGreetEl.textContent = greetingVal || 'An Khang Thịnh Vượng – Vạn Sự Như Ý!';
+        }
+        const countdownVal = _computeTet2027CountdownLabel();
+        const countdownEl = document.getElementById('tetCountdownBadge');
+        if (countdownEl) countdownEl.textContent = countdownVal;
+        const wbCountdownEl = document.getElementById('wallboardTetCountdownBadge');
+        if (wbCountdownEl) wbCountdownEl.textContent = countdownVal;
+        TetMascot.sync();
+    },
+};
+
+/**
+ * High-Performance Canvas 2D Falling Petals Engine (20–35 simultaneous petals)
+ * Pink Peach Petals (Hoa Đào), Yellow Apricot Blossoms (Hoa Mai) & Golden Sparkles.
+ * Auto-pauses when document is hidden or Tết petals are disabled.
+ */
+const FallingPetals = {
+    _canvas: null,
+    _ctx: null,
+    _rafId: null,
+    _running: false,
+    _petals: [],
+    _lastTime: 0,
+    _boundResize: null,
+    _boundVis: null,
+
+    _targetCount() {
+        const w = window.innerWidth || 1280;
+        if (w < 768) return 14;
+        if (w >= 1600) return 30;
+        return 24;
+    },
+
+    _spawnPetal(randomY = false) {
+        const w = window.innerWidth || 1280;
+        const h = window.innerHeight || 720;
+        const roll = Math.random();
+        // 46% peach petal, 26% apricot blossom, 14% full peach blossom, 14% golden sparkle
+        const kind = roll < 0.46 ? 'peach_petal' : (roll < 0.72 ? 'apricot_flower' : (roll < 0.86 ? 'peach_flower' : 'gold_spark'));
+        const size = kind === 'gold_spark'
+            ? (2.2 + Math.random() * 2.8)
+            : (kind.endsWith('flower') ? (7.5 + Math.random() * 6.5) : (5.5 + Math.random() * 5.8));
+        return {
+            kind,
+            x: Math.random() * (w + 120) - 60,
+            y: randomY ? (Math.random() * h) : (-20 - Math.random() * 90),
+            size,
+            vy: kind === 'gold_spark' ? (16 + Math.random() * 20) : (26 + Math.random() * 34),
+            vxBase: (Math.random() - 0.35) * 18,
+            swayAmp: 18 + Math.random() * 30,
+            swayFreq: 0.45 + Math.random() * 0.75,
+            rot: Math.random() * Math.PI * 2,
+            rotSpd: (Math.random() - 0.5) * 1.4,
+            flipPhase: Math.random() * Math.PI * 2,
+            flipSpd: 0.9 + Math.random() * 1.4,
+            alpha: kind === 'gold_spark' ? (0.45 + Math.random() * 0.42) : (0.58 + Math.random() * 0.34),
+            phase: Math.random() * Math.PI * 2,
+        };
+    },
+
+    _resize() {
+        if (!this._canvas) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = window.innerWidth || 1280;
+        const h = window.innerHeight || 720;
+        this._canvas.width = Math.floor(w * dpr);
+        this._canvas.height = Math.floor(h * dpr);
+        if (this._ctx) this._ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const target = this._targetCount();
+        while (this._petals.length < target) this._petals.push(this._spawnPetal(true));
+        if (this._petals.length > target) this._petals.length = target;
+    },
+
+    _drawPetal(ctx, p) {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.globalAlpha = p.alpha;
+
+        if (p.kind === 'gold_spark') {
+            const pulse = 0.65 + 0.35 * Math.sin(p.flipPhase * 2);
+            ctx.globalAlpha = p.alpha * pulse;
+            const g = ctx.createRadialGradient(0, 0, 0, 0, 0, p.size * 2.2);
+            g.addColorStop(0, 'rgba(255, 248, 200, 1)');
+            g.addColorStop(0.45, 'rgba(245, 201, 83, 0.72)');
+            g.addColorStop(1, 'rgba(245, 201, 83, 0)');
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.arc(0, 0, p.size * 2.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+            return;
+        }
+
+        ctx.rotate(p.rot);
+        const scaleX = 0.42 + 0.58 * Math.abs(Math.cos(p.flipPhase));
+        ctx.scale(scaleX, 1);
+
+        if (p.kind === 'peach_petal') {
+            const s = p.size;
+            const g = ctx.createLinearGradient(0, -s, 0, s);
+            g.addColorStop(0, '#FFD4E0');
+            g.addColorStop(0.55, '#FF8AA8');
+            g.addColorStop(1, '#E8537B');
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.moveTo(0, -s);
+            ctx.bezierCurveTo(s * 0.85, -s * 0.55, s * 0.78, s * 0.65, 0, s);
+            ctx.bezierCurveTo(-s * 0.78, s * 0.65, -s * 0.85, -s * 0.55, 0, -s);
+            ctx.closePath();
+            ctx.fill();
+        } else {
+            // 5-petal blossom (Hoa Mai vàng or Hoa Đào hồng)
+            const isMai = p.kind === 'apricot_flower';
+            const r = p.size * 0.52;
+            ctx.fillStyle = isMai ? '#FFD24C' : '#FFA6BD';
+            for (let i = 0; i < 5; i++) {
+                const ang = (i * Math.PI * 2) / 5;
+                ctx.save();
+                ctx.rotate(ang);
+                ctx.beginPath();
+                ctx.ellipse(0, -r * 0.92, r * 0.52, r * 0.82, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+            ctx.fillStyle = isMai ? '#C41922' : '#FFD166';
+            ctx.beginPath();
+            ctx.arc(0, 0, r * 0.34, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.restore();
+    },
+
+    _loop(ts) {
+        if (!this._running) return;
+        this._rafId = requestAnimationFrame((t) => this._loop(t));
+        if (document.hidden) {
+            this._lastTime = ts;
+            return;
+        }
+        const dt = this._lastTime ? Math.min(0.05, Math.max(0.001, (ts - this._lastTime) / 1000)) : 0.016;
+        this._lastTime = ts;
+
+        const w = window.innerWidth || 1280;
+        const h = window.innerHeight || 720;
+        const ctx = this._ctx;
+        if (!ctx) return;
+        ctx.clearRect(0, 0, w, h);
+
+        for (let i = 0; i < this._petals.length; i++) {
+            const p = this._petals[i];
+            p.phase += dt * p.swayFreq;
+            p.y += p.vy * dt;
+            p.x += (p.vxBase + Math.sin(p.phase) * p.swayAmp) * dt;
+            p.rot += p.rotSpd * dt;
+            p.flipPhase += p.flipSpd * dt;
+
+            if (p.y > h + 28 || p.x < -90 || p.x > w + 90) {
+                this._petals[i] = this._spawnPetal(false);
+            } else {
+                this._drawPetal(ctx, p);
+            }
+        }
+    },
+
+    start() {
+        const canvas = document.getElementById('tetPetalsCanvas');
+        if (!canvas) return;
+        this._canvas = canvas;
+        this._ctx = canvas.getContext('2d');
+        this._resize();
+        if (!this._boundResize) {
+            this._boundResize = () => this._resize();
+            window.addEventListener('resize', this._boundResize, { passive: true });
+        }
+        if (!this._boundVis) {
+            this._boundVis = () => { this._lastTime = 0; };
+            document.addEventListener('visibilitychange', this._boundVis);
+        }
+        if (this._running) return;
+        this._running = true;
+        this._lastTime = 0;
+        this._rafId = requestAnimationFrame((t) => this._loop(t));
+    },
+
+    stop() {
+        this._running = false;
+        if (this._rafId) {
+            cancelAnimationFrame(this._rafId);
+            this._rafId = null;
+        }
+        if (this._ctx && this._canvas) {
+            this._ctx.clearRect(0, 0, this._canvas.width, this._canvas.height);
+        }
+    },
+};
+
+/**
+ * Lightweight Banner Canvas Fireworks Engine (Gold, Crimson & Champagne Bursts)
+ * Renders gently behind banner calligraphy without obscuring text; auto-pauses when hidden.
+ */
+const FireworksAnimation = {
+    _rafId: null,
+    _running: false,
+    _bursts: [],
+    _nextLaunchAt: 0,
+    _lastTime: 0,
+
+    _getActiveCanvas() {
+        const isWb = document.body.classList.contains('storage-wallboard-active');
+        const id = isWb ? 'wbTetFireworksCanvas' : 'tetBannerFireworksCanvas';
+        const el = document.getElementById(id);
+        if (!el) return null;
+        const rect = el.getBoundingClientRect();
+        if (rect.width < 60 || rect.height < 24) return null;
+        return { el, rect };
+    },
+
+    _spawnBurst(w, h) {
+        // Place bursts mostly left & right behind calligraphy (keep center headline super legible)
+        const sidePick = Math.random();
+        const cx = sidePick < 0.42
+            ? w * (0.14 + Math.random() * 0.2)
+            : (sidePick < 0.84 ? w * (0.64 + Math.random() * 0.2) : w * (0.4 + Math.random() * 0.2));
+        const cy = h * (0.24 + Math.random() * 0.44);
+        const palettes = [
+            ['#FFE58F', '#FFD147', '#FFF8D6'],
+            ['#FF8A80', '#FFD147', '#FFF2B2'],
+            ['#FFF9EF', '#F5C953', '#FF9E64'],
+        ];
+        const colors = palettes[Math.floor(Math.random() * palettes.length)];
+        const count = 16 + Math.floor(Math.random() * 10);
+        const maxR = Math.min(h * 0.62, 54) * (0.72 + Math.random() * 0.4);
+        const particles = [];
+        for (let i = 0; i < count; i++) {
+            const ang = (i * Math.PI * 2) / count + (Math.random() - 0.5) * 0.14;
+            const spd = maxR * (0.65 + Math.random() * 0.5);
+            particles.push({
+                ang,
+                spd,
+                color: colors[i % colors.length],
+                size: 1.4 + Math.random() * 1.4,
+            });
+        }
+        this._bursts.push({ cx, cy, age: 0, life: 1.35 + Math.random() * 0.55, particles });
+    },
+
+    _loop(ts) {
+        if (!this._running) return;
+        this._rafId = requestAnimationFrame((t) => this._loop(t));
+        if (document.hidden) {
+            this._lastTime = ts;
+            return;
+        }
+        const active = this._getActiveCanvas();
+        if (!active) return;
+
+        const { el, rect } = active;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const cw = Math.floor(rect.width * dpr);
+        const ch = Math.floor(rect.height * dpr);
+        if (el.width !== cw || el.height !== ch) {
+            el.width = cw;
+            el.height = ch;
+        }
+        const ctx = el.getContext('2d');
+        if (!ctx) return;
+
+        const dt = this._lastTime ? Math.min(0.05, Math.max(0.001, (ts - this._lastTime) / 1000)) : 0.016;
+        this._lastTime = ts;
+
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, rect.width, rect.height);
+
+        if (ts >= this._nextLaunchAt && this._bursts.length < 3) {
+            this._spawnBurst(rect.width, rect.height);
+            this._nextLaunchAt = ts + 1100 + Math.random() * 1300;
+        }
+
+        for (let b = this._bursts.length - 1; b >= 0; b--) {
+            const burst = this._bursts[b];
+            burst.age += dt;
+            const prog = burst.age / burst.life;
+            if (prog >= 1) {
+                this._bursts.splice(b, 1);
+                continue;
+            }
+            const ease = 1 - Math.pow(1 - prog, 2.6);
+            const alpha = prog < 0.2 ? (prog / 0.2) * 0.85 : Math.max(0, (1 - prog) * 0.85);
+            const grav = prog * prog * 14;
+
+            ctx.save();
+            for (let i = 0; i < burst.particles.length; i++) {
+                const pt = burst.particles[i];
+                const px = burst.cx + Math.cos(pt.ang) * pt.spd * ease;
+                const py = burst.cy + Math.sin(pt.ang) * pt.spd * ease + grav;
+                const tx = burst.cx + Math.cos(pt.ang) * pt.spd * Math.max(0, ease - 0.18);
+                const ty = burst.cy + Math.sin(pt.ang) * pt.spd * Math.max(0, ease - 0.18) + grav * 0.72;
+
+                ctx.strokeStyle = pt.color;
+                ctx.globalAlpha = alpha * 0.6;
+                ctx.lineWidth = pt.size * 0.8;
+                ctx.beginPath();
+                ctx.moveTo(tx, ty);
+                ctx.lineTo(px, py);
+                ctx.stroke();
+
+                ctx.fillStyle = pt.color;
+                ctx.globalAlpha = alpha;
+                ctx.beginPath();
+                ctx.arc(px, py, pt.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.restore();
+        }
+    },
+
+    start() {
+        if (this._running) return;
+        this._running = true;
+        this._bursts = [];
+        this._nextLaunchAt = 0;
+        this._lastTime = 0;
+        this._rafId = requestAnimationFrame((t) => this._loop(t));
+    },
+
+    stop() {
+        this._running = false;
+        if (this._rafId) {
+            cancelAnimationFrame(this._rafId);
+            this._rafId = null;
+        }
+        this._bursts = [];
+        ['wbTetFireworksCanvas', 'tetBannerFireworksCanvas'].forEach((id) => {
+            const c = document.getElementById(id);
+            if (c) {
+                const ctx = c.getContext('2d');
+                if (ctx) ctx.clearRect(0, 0, c.width, c.height);
+            }
+        });
+    },
+};
+
+const TetDecorations = {
     mountDecorations() {
+        TetBackground.mount();
         const layer = document.getElementById('tetDecorLayer');
         if (!layer || layer.dataset.populated === 'true') return;
         layer.dataset.populated = 'true';
         layer.innerHTML = (
-            this.renderPeachBranchLeft()
-            + this.renderApricotBranchRight()
-            + this.renderBanhChungAndLixi()
+            PeachBlossomDecoration.render()
+            + ApricotBlossomDecoration.render()
+            + LanternDecoration.render()
+            + TetCloudDecoration.render()
         );
     },
 
     mountAmbientBlossomsAndGoldDust() {
-        const layer = document.getElementById('tetBlossomLayer');
-        if (!layer || layer.dataset.populated === 'true') return;
-        layer.dataset.populated = 'true';
+        FallingPetals.start();
+    },
+};
 
-        // 20 refined falling blossoms & petals (Hoa Đào hồng & Hoa Mai vàng, organic speeds)
-        const blossomSpecs = [
-            { left: '3%', size: '24px', dur: '14s', delay: '-2s', sx: '44px', sm: '-20px', se: '32px', a: '0.9', kind: 'dao_full' },
-            { left: '8%', size: '16px', dur: '17s', delay: '-8s', sx: '-34px', sm: '26px', se: '-18px', a: '0.82', kind: 'dao_petal' },
-            { left: '13%', size: '22px', dur: '15s', delay: '-5s', sx: '38px', sm: '-22px', se: '26px', a: '0.88', kind: 'mai_full' },
-            { left: '18%', size: '17px', dur: '13s', delay: '-11s', sx: '-28px', sm: '20px', se: '-22px', a: '0.82', kind: 'mai_petal' },
-            { left: '24%', size: '25px', dur: '18s', delay: '-6s', sx: '-40px', sm: '28px', se: '-22px', a: '0.92', kind: 'dao_full' },
-            { left: '29%', size: '16px', dur: '12s', delay: '-3s', sx: '42px', sm: '-16px', se: '28px', a: '0.82', kind: 'dao_petal' },
-            { left: '35%', size: '23px', dur: '19s', delay: '-14s', sx: '-28px', sm: '34px', se: '-16px', a: '0.9', kind: 'mai_full' },
-            { left: '40%', size: '17px', dur: '14s', delay: '-9s', sx: '36px', sm: '-24px', se: '24px', a: '0.84', kind: 'dao_petal' },
-            { left: '46%', size: '24px', dur: '16s', delay: '-4s', sx: '-42px', sm: '26px', se: '-20px', a: '0.92', kind: 'dao_full' },
-            { left: '51%', size: '16px', dur: '13s', delay: '-12s', sx: '30px', sm: '-26px', se: '18px', a: '0.8', kind: 'mai_petal' },
-            { left: '56%', size: '22px', dur: '17s', delay: '-7s', sx: '-34px', sm: '28px', se: '-18px', a: '0.9', kind: 'mai_full' },
-            { left: '61%', size: '17px', dur: '12s', delay: '-1s', sx: '38px', sm: '-20px', se: '26px', a: '0.84', kind: 'dao_petal' },
-            { left: '67%', size: '25px', dur: '18s', delay: '-15s', sx: '-32px', sm: '22px', se: '-24px', a: '0.92', kind: 'dao_full' },
-            { left: '72%', size: '16px', dur: '14s', delay: '-6s', sx: '32px', sm: '-24px', se: '20px', a: '0.82', kind: 'dao_petal' },
-            { left: '77%', size: '23px', dur: '16s', delay: '-10s', sx: '-30px', sm: '26px', se: '-16px', a: '0.88', kind: 'mai_full' },
-            { left: '82%', size: '17px', dur: '15s', delay: '-13s', sx: '-26px', sm: '18px', se: '-14px', a: '0.82', kind: 'mai_petal' },
-            { left: '86%', size: '24px', dur: '17s', delay: '-3s', sx: '34px', sm: '-22px', se: '24px', a: '0.9', kind: 'dao_full' },
-            { left: '90%', size: '16px', dur: '13s', delay: '-8s', sx: '-28px', sm: '24px', se: '-18px', a: '0.82', kind: 'dao_petal' },
-            { left: '94%', size: '22px', dur: '18s', delay: '-5s', sx: '-24px', sm: '20px', se: '-16px', a: '0.88', kind: 'mai_full' },
-            { left: '97%', size: '17px', dur: '15s', delay: '-11s', sx: '-22px', sm: '16px', se: '-12px', a: '0.82', kind: 'dao_petal' },
-        ];
+const TetThemeProvider = {
+    _lastCfg: null,
 
-        // 14 luminous slow-rising Golden Light Dust motes (Hạt sáng vàng kim lung linh)
-        const goldDustSpecs = [
-            { left: '6%', size: '7px', dur: '15s', delay: '-2s', drift: '28px', a: '0.84' },
-            { left: '14%', size: '9px', dur: '19s', delay: '-9s', drift: '-24px', a: '0.78' },
-            { left: '21%', size: '6px', dur: '16s', delay: '-13s', drift: '22px', a: '0.86' },
-            { left: '29%', size: '8px', dur: '20s', delay: '-5s', drift: '-30px', a: '0.8' },
-            { left: '36%', size: '10px', dur: '18s', delay: '-11s', drift: '26px', a: '0.84' },
-            { left: '44%', size: '7px', dur: '15s', delay: '-3s', drift: '-22px', a: '0.82' },
-            { left: '52%', size: '9px', dur: '21s', delay: '-15s', drift: '24px', a: '0.8' },
-            { left: '59%', size: '7px', dur: '17s', delay: '-7s', drift: '-26px', a: '0.84' },
-            { left: '66%', size: '10px', dur: '19s', delay: '-12s', drift: '20px', a: '0.82' },
-            { left: '73%', size: '6px', dur: '16s', delay: '-4s', drift: '-24px', a: '0.85' },
-            { left: '80%', size: '9px', dur: '20s', delay: '-10s', drift: '26px', a: '0.8' },
-            { left: '86%', size: '7px', dur: '17s', delay: '-6s', drift: '-18px', a: '0.84' },
-            { left: '92%', size: '9px', dur: '18s', delay: '-14s', drift: '22px', a: '0.78' },
-            { left: '96%', size: '7px', dur: '16s', delay: '-1s', drift: '-20px', a: '0.82' },
-        ];
+    isMasterEnabled() {
+        return typeof TET_THEME_ENABLED === 'undefined' ? true : Boolean(TET_THEME_ENABLED);
+    },
 
-        const blossomsHtml = blossomSpecs.map(s => (
-            `<span class="tet-blossom-item" style="left:${s.left};--b-size:${s.size};--fall-dur:${s.dur};--fall-delay:${s.delay};--sway-x:${s.sx};--sway-mid:${s.sm};--sway-end:${s.se};--b-alpha:${s.a};">${this.blossomIcon(s.kind)}</span>`
-        )).join('');
+    apply(rawCfg, options = {}) {
+        const cfg = { ...DEFAULT_APPEARANCE_CFG, ...(rawCfg || {}) };
+        this._lastCfg = cfg;
+        const html = document.documentElement;
+        const isTet = this.isMasterEnabled() && cfg.theme_id === 'tet_2027';
+        const isWallboard = document.body.classList.contains('storage-wallboard-active');
+        const allowInCurrentView = isTet && (!isWallboard || cfg.apply_wallboard);
 
-        const dustHtml = goldDustSpecs.map(d => (
-            `<span class="tet-gold-dust" style="left:${d.left};--d-size:${d.size};--d-dur:${d.dur};--d-delay:${d.delay};--d-drift:${d.drift};--d-alpha:${d.a};"></span>`
-        )).join('');
+        const bannerOn = isTet && cfg.show_banner && !AppearanceState.bannerDismissed;
+        const petalsOn = allowInCurrentView && cfg.show_petals;
+        const decorOn = isTet && cfg.show_decorations !== false;
 
-        layer.innerHTML = dustHtml + blossomsHtml;
+        html.setAttribute('data-ui-theme', isTet ? 'tet_2027' : 'default');
+        html.setAttribute('data-tet-banner', bannerOn ? 'true' : 'false');
+        html.setAttribute('data-tet-petals', isTet && cfg.show_petals ? 'true' : 'false');
+        html.setAttribute('data-tet-decor', decorOn ? 'true' : 'false');
+        html.setAttribute('data-tet-wallboard', isTet && cfg.apply_wallboard ? 'true' : 'false');
+
+        if (decorOn) {
+            TetDecorations.mountDecorations();
+        }
+        if (petalsOn) {
+            FallingPetals.start();
+        } else {
+            FallingPetals.stop();
+        }
+        if (allowInCurrentView && bannerOn) {
+            FireworksAnimation.start();
+        } else {
+            FireworksAnimation.stop();
+        }
+
+        TetGreetingBanner.sync(cfg);
+
+        if (options.applyColorModeIfUnset) {
+            const userHasChosen = Boolean(localStorage.getItem('nvr_ui_theme_v2'));
+            if (!userHasChosen && (cfg.default_color_mode === 'light' || cfg.default_color_mode === 'dark')) {
+                applyTheme(cfg.default_color_mode, false);
+            }
+        }
+
+        if (options.rerenderDashboard && AppState.currentTab === 'dashboard' && AppState.dashboardStats) {
+            const items = AppState.dashboardStats.nvr_storage_breakdown || AppState.nvrs;
+            if (typeof renderWallboardTelemetryHud === 'function') {
+                renderWallboardTelemetryHud(AppState.dashboardStats, items);
+            }
+            if (typeof renderDashboardNvrStorage === 'function') {
+                renderDashboardNvrStorage(items);
+            }
+        }
+    },
+
+    onWallboardChange() {
+        if (this._lastCfg) {
+            this.apply(this._lastCfg, { rerenderDashboard: false });
+        }
     },
 };
 
@@ -607,55 +1060,11 @@ function _ensureTetDecorations() {
 }
 
 function _ensureTetBlossomPetals() {
-    TetDecorations.mountAmbientBlossomsAndGoldDust();
+    FallingPetals.start();
 }
 
 function applyAppearanceConfig(rawCfg, options = {}) {
-    const cfg = { ...DEFAULT_APPEARANCE_CFG, ...(rawCfg || {}) };
-    const html = document.documentElement;
-    const isTet = cfg.theme_id === 'tet_2027';
-
-    html.setAttribute('data-ui-theme', isTet ? 'tet_2027' : 'default');
-    html.setAttribute('data-tet-banner', isTet && cfg.show_banner && !AppearanceState.bannerDismissed ? 'true' : 'false');
-    html.setAttribute('data-tet-petals', isTet && cfg.show_petals ? 'true' : 'false');
-    html.setAttribute('data-tet-decor', isTet && cfg.show_decorations !== false ? 'true' : 'false');
-    html.setAttribute('data-tet-wallboard', isTet && cfg.apply_wallboard ? 'true' : 'false');
-
-    if (isTet && cfg.show_decorations !== false) {
-        _ensureTetDecorations();
-    }
-    if (isTet && cfg.show_petals) {
-        _ensureTetBlossomPetals();
-    }
-
-    const greetingVal = cfg.greeting_text || DEFAULT_APPEARANCE_CFG.greeting_text;
-    const greetEl = document.getElementById('tetGreetingText');
-    if (greetEl) greetEl.textContent = greetingVal;
-    const wbGreetEl = document.getElementById('wallboardTetGreetingText');
-    if (wbGreetEl) wbGreetEl.textContent = greetingVal;
-
-    const countdownVal = _computeTet2027CountdownLabel();
-    const countdownEl = document.getElementById('tetCountdownBadge');
-    if (countdownEl) countdownEl.textContent = countdownVal;
-    const wbCountdownEl = document.getElementById('wallboardTetCountdownBadge');
-    if (wbCountdownEl) wbCountdownEl.textContent = countdownVal;
-
-    if (options.applyColorModeIfUnset) {
-        const userHasChosen = Boolean(localStorage.getItem('nvr_ui_theme_v2'));
-        if (!userHasChosen && (cfg.default_color_mode === 'light' || cfg.default_color_mode === 'dark')) {
-            applyTheme(cfg.default_color_mode, false);
-        }
-    }
-
-    if (options.rerenderDashboard && AppState.currentTab === 'dashboard' && AppState.dashboardStats) {
-        const items = AppState.dashboardStats.nvr_storage_breakdown || AppState.nvrs;
-        if (typeof renderWallboardTelemetryHud === 'function') {
-            renderWallboardTelemetryHud(AppState.dashboardStats, items);
-        }
-        if (typeof renderDashboardNvrStorage === 'function') {
-            renderDashboardNvrStorage(items);
-        }
-    }
+    TetThemeProvider.apply(rawCfg, options);
 }
 
 async function loadGlobalAppearance(applyColorModeIfUnset = false) {

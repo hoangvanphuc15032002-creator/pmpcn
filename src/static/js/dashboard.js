@@ -953,11 +953,19 @@ const WB_HDD_SEG_PALETTE_TET = [
 ];
 
 function _isTetChartThemeActive() {
+    // Keep all HDD donut charts, 60 FPS waves & HUD bars in crisp high-contrast colors
+    return false;
+}
+
+function _isDarkChartSurface() {
     const html = document.documentElement;
-    if (html.getAttribute('data-ui-theme') !== 'tet_2027') return false;
-    const isWallboard = document.body.classList.contains('storage-wallboard-active');
-    if (isWallboard && html.getAttribute('data-tet-wallboard') === 'false') return false;
-    return true;
+    if (html.classList.contains('dark')) return true;
+    // Tết 2027 TV Wallboard uses dark wine-obsidian glass cards -> always use bright luminous chart strokes/ticks
+    return (
+        document.body.classList.contains('storage-wallboard-active')
+        && html.getAttribute('data-ui-theme') === 'tet_2027'
+        && html.getAttribute('data-tet-wallboard') === 'true'
+    );
 }
 
 function _formatCompactGiB(val) {
@@ -1060,7 +1068,7 @@ function renderWallboardTelemetryHud(stats, breakdownItems, storageMeta) {
     if (storageMeta) AppState._lastWallboardHudMeta = storageMeta;
     const effectiveMeta = storageMeta || AppState._lastWallboardHudMeta || {};
 
-    const isDark = document.documentElement.classList.contains('dark');
+    const isDark = _isDarkChartSurface();
     const items = Array.isArray(breakdownItems) ? breakdownItems : [];
 
     // 1. NVR Fleet Pod + Interactive Per-NVR Status Node Strip
@@ -2495,7 +2503,7 @@ function renderDashboardNvrStorage(items) {
         if (!validStorageIds.has(k)) delete DashLiveTelemetry.nvrBaselines[k];
     });
 
-    const isDark = document.documentElement.classList.contains('dark');
+    const isDark = _isDarkChartSurface();
     const storageSig = pagedStorageItems.map(i => `${i.nvr_id || i.id}`).join(',');
     const camOnlySig = pagedCamOnlyItems.map(i => `${i.nvr_id || i.id}`).join(',');
     const combinedSig = `S:[${storageSig}]|C:[${camOnlySig}]`;
@@ -3218,6 +3226,10 @@ function _setStorageFullscreenUI(active) {
         };
         requestAnimationFrame(resizeAllWallboardCharts);
         setTimeout(resizeAllWallboardCharts, 140);
+    }
+
+    if (typeof TetThemeProvider !== 'undefined' && typeof TetThemeProvider.onWallboardChange === 'function') {
+        TetThemeProvider.onWallboardChange(active);
     }
 }
 
