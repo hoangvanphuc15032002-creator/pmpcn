@@ -2531,6 +2531,9 @@ function renderDashboardNvrStorage(items) {
         const nvrId = item.nvr_id || item.id;
         const status = (item.status || 'OFFLINE').toUpperCase();
         const isOnline = status === 'ONLINE';
+        const isReachable = status === 'ONLINE' || status === 'WARNING';
+        const hasActiveCams = !(Number(item.cameras_online) === 0 && Number(item.cameras_offline) > 0);
+        const isRecordingOnline = isReachable && hasActiveCams;
         const storageErr = item.storage_error || (
             Array.isArray(item.drives) ? (item.drives.find(d => d && d.permission_denied)?.error_message || null) : null
         );
@@ -2807,10 +2810,11 @@ function renderDashboardNvrStorage(items) {
             }
         }
 
-        // Register live baseline for continuous 2s storage ticker & MB/s readout
+        // Register live baseline for continuous 1.5s storage ticker & MB/s readout
+        // WARNING NVRs (e.g. 25/26 cameras online, 1 offline) are still actively recording!
         const histSeries = (AppState.storageHistory && AppState.storageHistory[String(nvrId)]) || null;
         DashLiveTelemetry.registerNvrBaseline(nvrId, {
-            isOnline,
+            isOnline: isRecordingOnline,
             storageErr: Boolean(storageErr),
             isFlat: Boolean(histSeries && histSeries.is_flat),
             usedPct,
@@ -2823,7 +2827,7 @@ function renderDashboardNvrStorage(items) {
         // TV Wallboard Mode: Real-Time & Shift HDD Usage Area Chart (only mounted when Wallboard fullscreen is active)
         if (isFullscreen) {
             _renderNvrTrendAreaChart(nvrId, {
-                isOnline,
+                isOnline: isRecordingOnline,
                 storageErr: Boolean(storageErr),
                 hasDiskData,
                 usedPct,
